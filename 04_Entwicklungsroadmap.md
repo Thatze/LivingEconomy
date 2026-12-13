@@ -1,6 +1,6 @@
 # Entwicklungsroadmap
 
-**FS25 Living Economy | Roadmap | v0.1.1-draft | 13.12.2026**
+**FS25 Living Economy | Roadmap | v0.1.2-draft | 13.12.2026**
 
 ## 1. Vorgehensmodell
 
@@ -149,3 +149,16 @@ Je Feature ein kleiner Branch/Merge-Request. Domainänderungen zuerst mit Tests,
 - Automatische Abholung/Abrechnung nur nach Recovery-Nachweis; Finanzierung, Pacht und Versicherung bleiben optional bzw. externe Integration.
 
 Nächster konkreter Schritt nach Designabnahme: LE-001 bis LE-004. Kein Produktionscode wurde mit diesem Dokumentpaket erstellt.
+
+## 7. P0-Audit-Gates vor dem ersten Preiswriter
+
+| Ticket | Akzeptanz |
+|---|---|
+| LE-006 | Native Baseline, Schwierigkeit, Saison, Stationsscale, große Nachfrage, Sättigung und Bonus je einmal; Referenzmessungen auf Zielpatch |
+| LE-007 | Verkaufspfad-Inventar: Anhänger, Flüssigkeit, Ballen, Paletten, Direktverkauf, Zug, Tiere, Holz, BGA, Missionen; je Pfad Nachweis oder ausdrücklich begrenzter Pass-through |
+| LE-008 | Precision Farming, Missionsware, Direktverkauf und Mod-Basispreis mit Kontrollmessung; kein doppelter Bonus, keine Missionsstrafen-/Kaufpreis-Nebenwirkung |
+| LE-009 | Save/Reload, Schlafen, Days-per-month, Station hinzufügen/entfernen, Providerwechsel, Load-order und Wiederöffnung eines Saves ohne doppelte Hook-Registrierung prüfen |
+| LE-016B | Preis-UI nach Quote-Kontext; Volumen, Hofbonus, Rundung und Historienquelle sichtbar, unbekannte Preise nicht als garantierter Nettoerlös |
+| LE-019A | Neue/alte Savegames auf Zielpatch; pro freigegebenem Pfad Vergleich Vanilla/LE/LE-Aus, mindestens ein AutoDrive/Courseplay-Lieferfall falls verfügbar; kein produktiver Patch ohne dokumentierte Logs |
+
+LE-006–009 sind zusätzliche Gates des Technical Spike; reine lesende Probe und Testsave zuerst. LE-023 vertieft später weitere Spezialpfade, ersetzt aber nicht die P0-Scope-Prüfung. LE-062 liefert nur Zins-/Finanz-Adapter bzw. informative Indizes; LE-080–082 sind Integrationen oder optionale Preis-/Informationsadapter ohne neue Bank-, Leasing-, Eigentums-, Steuer- oder Versicherungsvertragsverwaltung in 1.0. Nicht sichere Erweiterung bleibt deaktiviert. Kein Versprechen vollständiger Unterstützung jeder Map/Mod.

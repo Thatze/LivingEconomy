@@ -1,6 +1,6 @@
 # Technische Architekturspezifikation
 
-**FS25 Living Economy | Architektur | v0.1.1-draft | 13.12.2026**
+**FS25 Living Economy | Architektur | v0.1.2-draft | 13.12.2026**
 
 ## 1. Rahmenbedingungen und Entscheidungen
 
@@ -192,3 +192,17 @@ Zielbudgets (zu messen, keine Benchmarks): 300 Waren, 100 Stationen, 500 Rezepte
 - Kompatibilität: nach Dokument 03. Jede Freigabe braucht Versionen, Logs und Reproduktionsschritte. Fehler in optionalen Modulen dürfen den Markt nicht beschädigen.
 
 Implementierung beginnt erst nach Abnahme der Spezifikationen und LE-001 bis LE-004 (Spike). Ein kleiner Debug-/Probe-Build ist der erste technische Schritt, nicht ein fertiger Preis-Hook.
+
+## 11. Audit-Entscheidungen (normativ)
+
+| ADR | Entscheidung | Konsequenz |
+|---|---|---|
+| ADR-15 | Native Transaktionen bleiben autoritativ | Kein eigener Kredit-/Leasing-/Besitz- oder allgemeiner Geld-Writer; LE-Preisoverlay am verifizierten Pfad, keine nachträgliche Zweitbuchung |
+| ADR-16 | Quote-Kontext | Marktquote (Ware/Station/Pfad/Tick), hofbezogene Quote (zusätzlich farmId/Bonus/Vertrag/Einheit) und Settlement (akzeptierte Menge, Rundung, Gebühren) getrennt; unbekannte Größen nicht als netto ausgeben |
+| ADR-17 | Basispreis-Provider und Dynamik-Provider getrennt | Map/Preis-Tuner als Basis nur mit nachgewiesener Reihenfolge und Cache-Invalidierung; native Schwierigkeit und sonstige Faktoren genau einmal; kein rückgekoppelter Baseline-Read |
+| ADR-18 | Transaktionsklassifikation | Eigenware, Missionsware, interner Transfer, Direktverkauf, Vertrag, Tier/Stückware und Spezialpfad unterscheiden; nur verifizierte Verkäufe belasten Markt; unklare Herkunft nie automatisch als Vertrag zählen |
+| ADR-19 | Markt-Simulation verändert keine physische Welt | Externe Krisen ändern virtuelle Bestände und Nachfrage; lokale Witterung/Ertrag/gesundheitliche Effekte bleiben Engine oder externen Mods überlassen |
+| ADR-20 | Abhängigkeiten über Wirkungsgraph | Price-, GUI-, Bonus-, Buy-, Settlement- und Contract-Hooks können dieselbe Auszahlung beeinflussen; Capability-Prüfung muss deshalb auch pfadübergreifende Konflikte erkennen |
+| ADR-21 | Lebenszyklus und sichere Deaktivierung | Nach Registrierung aller relevanten Provider initialisieren, neue Stationen/Produktionen beobachten; pro Session eindeutige Hooks, neutrale LE-Wrapper bei Konflikt, nie fremde Wrapper blind zurücksetzen |
+
+Preise für Nicht-Liter-Waren (Tiere, Fahrzeuge, Grundstücke, Holz je nach Pfad, Energie) nur mit eigenem nachgewiesenen Einheiten-/Quote-Vertrag ändern; bis dahin unverändert. Verkaufspreise nicht global am FillType verändern, wenn dadurch Missionsstrafen, Kaufkosten oder Spezialpfade unbeabsichtigt beeinflusst werden. Shop-Paletten, Tankstellen und Helfer-Autokauf getrennt prüfen. UI kann bei mengenabhängigen Preisen nur eine indikative Quote anzeigen; reale Auszahlung anhand akzeptierter Mengen und Engine-Rundung verifizieren. Multiplayer: globaler Markt für alle, private Hofdaten nur an berechtigte Clients, keine Client-Preis-/Geldautorität. Technische Details und Prüfpfade: Systemaudit 05.

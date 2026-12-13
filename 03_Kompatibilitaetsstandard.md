@@ -1,6 +1,6 @@
 # Kompatibilitätsstandard
 
-**FS25 Living Economy | COMP | v0.1.1-draft | 13.12.2026**
+**FS25 Living Economy | COMP | v0.1.2-draft | 13.12.2026**
 
 ## 1. Verbindlicher Grundsatz
 
@@ -107,3 +107,21 @@ Vor Aktivierung auf bestehendem Spielstand Backup empfehlen. Initialisierung ver
 | News an/aus und externe Preise | Kein Einfluss auf Markt-RNG; korrekte Quellenkennzeichnung |
 
 Testprotokoll: Spielpatch, Karte, alle Mod-IDs/Versionen, Aktivierungsreihenfolge, Scope, Eingaben, erwartetes/tatsächliches Ergebnis, Logs, Status `untested`, `pass`, `fail`, `limited`, Datum. Nur `pass` oder klar beschränktes `limited` darf als getestet beworben werden. Derzeit sind alle Kombinationen ungetestet.
+
+## 9. Audit-Erweiterung: Native und externe Zuständigkeiten
+
+Zusätzliche Capabilities: COMP-16 `sale.bonus` (Hof/Pfad, Vanilla/extern), COMP-17 `sale.baseline` (Ware/Pfad, Map/konfigurierter Provider), COMP-18 `mission.reward/penalty` (Auftrag, Vanilla/extern), COMP-19 `policy.tax/subsidy` (Hof/Programm, Vanilla/extern), COMP-20 `livestock.price/health` (Tier/Pfad, Vanilla/extern), COMP-21 `sale.settlement` (Pfad/Hof, Vanilla/extern), COMP-22 `ui.advice/alerts` (Ansicht/Prognosequelle, opt-in/read-only). LE prüft neben direkten Überschneidungen auch indirekte Konflikte auf derselben Aufrufkette. Kein Zwang, externe Module zu installieren.
+
+| Kandidat | Regel (noch nicht getestet) |
+|---|---|
+| Bank And Credit / Enhanced Loan System / Agricultural Financial System / Farm Bank | Kredite, Tilgung, Zahlungsziele und Bonität extern lassen; keine LE-Buchungen; Zinsindex nur über freigegebenen Adapter |
+| Precision Farming | Umweltbonus, Ertragsmodell und Förderungen unverändert; Auszahlung nach Hofkontext prüfen |
+| Better Contracts / Contracts Plus | Auftragsbelohnung, Strafzahlung, Feldrabatt, Auftragsware unverändert; keine pauschalen Liefervertrags-Hooks |
+| Red Tape / Government Subsidy | Steuern, Förderungen und Richtlinien extern belassen; keine doppelten Zahlungen |
+| Realistic Livestock und Varianten | Tierpreis/Alter/Genetik/Gesundheit extern; Milch-Spotmarkt als eigener Scope |
+| Farm Economy / Economy Tuner / Realistic Economy / Admin Shop Prices | Baseline, laufende Preiswriter und Kostenpfade differenzieren; ohne verifizierten Vertrag LE-Writer zurückziehen |
+| Realistic Market Demand | Lokale und ggf. globale Verkaufspreise auf Hook-Überschneidung prüfen |
+| Market Price Helper / Price Alert | Beobachtung erlauben, keine widersprüchlichen Saisonempfehlungen durch LE aktiv bewerben; dokumentierte Integration oder Kompatibilitätswarnung |
+| Realistic Operating Costs / Fuel-Mods / Helfer-Mods | Betriebskosten und Kaufpfade überlassen, nur gemessene Kosten analysieren |
+
+Der Modname allein belegt weder technische ID noch Versionskompatibilität. Insbesondere externe Prognosen können nicht durch LE korrigiert werden, wenn keine Schnittstelle existiert; Status und bekannte Einschränkung dokumentieren. Unbekannte Mod-Hooks bleiben ein Restrisiko.

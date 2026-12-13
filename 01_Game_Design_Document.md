@@ -1,6 +1,6 @@
 # Game Design Document
 
-**FS25 Living Economy | GDD | v0.1.1-draft | 13.12.2026**
+**FS25 Living Economy | GDD | v0.1.2-draft | 13.12.2026**
 
 ## 1. Vision und Zielgruppe
 
@@ -170,3 +170,13 @@ DE/EN ab der ersten Version; Formatierung nach Spiel-Locale, Farbsignale zusätz
 | Deaktivierte Mod | Keine neuen Marktänderungen, laufende externe Verträge unverändert; eigene offene Verträge nach definierter Stilllegung |
 
 Vollständigkeit bedeutet hier spezifizierter Zielumfang, nicht dass alle Funktionen in V1 zwingend nativ implementiert werden. Roadmap und Kompatibilitätsstandard entscheiden über konkrete Freigaben.
+
+## 11. Systemgrenzen nach Audit (GDD-18–22)
+
+- GDD-18: Kein eigener Bank-, Leasing-, Grundbuch-, Steuer- oder Tiergesundheits-Overhaul in der geplanten 1.0. Native und externe Systeme bleiben führend. Leitzins und andere Indizes können rein informativ sein; nur explizit integrierte Werte wirken tatsächlich. Keine Änderung bestehender Kreditkonditionen durch LE.
+- GDD-19: LS25-Wirtschaftsschwierigkeit und LE-Volatilität sind getrennt. Map-Baselines und explizite Preis-Konfigurationen anderer Mods respektieren. Saisonabschwächung ist Kernziel; falls im MVP nicht isolierbar, als Einschränkung kennzeichnen, keine Behauptung vollständiger Ablösung.
+- GDD-20: Marktpreis, hofbezogener Auszahlungswert, Vertragspreis und Nettoumsatz sind getrennte Größen. Boni, Gebühren, Rundung und tatsächlich akzeptierte Menge können eine Abweichung erklären; fehlende Daten transparent markieren. Preisdiagramme dürfen nicht Bonusänderungen als allgemeine Marktbewegung interpretieren.
+- GDD-21: Ereignisse in 1.0 simulieren zunächst externe Regionen bzw. virtuelle Branchen. Kein tatsächlicher Verlust von Spielertieren, Fruchtflächen, Waren, Gebäuden oder Besitz, keine automatische Fabrikschließung. News muss zwischen externen Marktfolgen und realen lokalen Effekten unterscheiden. Förderprogramme nur informativ, sofern kein geprüfter Zahlungsanbieter integriert ist.
+- GDD-22: Auftragsbelohnungen, Kautions-/Mietkosten, Strafzahlungen, Überschuss und Missionsware unterscheiden. Spieler darf Lieferverträge nicht unbeabsichtigt durch Auftragsware erfüllen. Bei fehlender Herkunftsprüfung keine automatische Vertragszuordnung. Automatische Produktion, Verteilung und Verkauf bleiben voneinander getrennt.
+
+Die Entwicklungsziele im Audit und die obigen Systemgrenzen präzisieren die ursprünglichen optionalen Finanz-/Land-/Maschinenideen; ein eigener Ersatz dieser Systeme ist aus 1.0 herausgenommen.

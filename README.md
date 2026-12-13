@@ -1,6 +1,6 @@
 # FS25 Living Economy
 
-Projektgrundlage · Version 0.1.1-draft · 13.12.2026
+Projektgrundlage · Version 0.1.2-draft · 13.12.2026
 
 Eine eigenständige, modulare Agrarwirtschaft für den Landwirtschafts-Simulator 25. Dieses Paket enthält ausschließlich Spezifikationen, keine installierbare Mod und keinen Lua-Code.
 
@@ -38,3 +38,7 @@ Die Dokumente verwenden stabile IDs: GDD-* für Spielanforderungen, ADR-* für A
 - [Realistic Fuel Costs](https://www.kingmods.net/en/fs25/mods/77178/realistic-fuel-costs).
 
 Die Referenzen beschreiben Vorbilder und Prüfkandidaten, keine bestätigte gegenseitige Kompatibilität. Kein fremder Code oder Asset wurde in dieses Paket übernommen.
+
+## Systemaudit 0.1.2
+
+[05 – LS25-Systemaudit und Integrationsrisiken](docs/05_Systemaudit.md) ergänzt die vier Spezifikationen. Er enthält dokumentierte Engine-Hinweise, Konfliktprofile und P0-Prüfungen. Kein Code und keine Laufzeittests; Zielpatch weiterhin unbestätigt. Bank, Leasing, Besitz, Tiergesundheit und Förderverwaltung werden nicht neu implementiert, sondern bleiben native oder externe Zuständigkeiten. Das Audit präzisiert ältere, weiter gefasste Erweiterungsoptionen.
