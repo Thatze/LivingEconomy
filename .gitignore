@@ -1,0 +1,12 @@
+# Packaged releases, local test exports and game saves
+dist/
+test-output/
+*.zip
+*.log
+LivingEconomy_Testbericht*.xml
+livingEconomy.xml
+savegame*/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
