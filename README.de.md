@@ -1,4 +1,4 @@
-# Living Economy – v0.5.6.0 (erste öffentliche Alpha)
+# Living Economy – v0.5.6.1 (erste öffentliche Alpha)
 
 Wirtschaftserweiterung für den Landwirtschafts-Simulator 25. Entwickelt für LS25 1.25.1.0 (modDesc 116), PC-Einzelspieler. Erste öffentliche Alpha; ausschließlich auf gesicherten Testspielständen verwenden. Keine allgemeine ModHub-, Multiplayer- oder Modkompatibilitätsfreigabe. [English](README.md).
 
@@ -23,6 +23,10 @@ Endprodukte unterstützter Warenketten werden im Modell tatsächlich von virtuel
 4. Spielstand laden. Beim erstmaligen Einsatz ohne vorhandene Living-Economy-Speicherdatei startet die vollständige Wirtschaft automatisch, sobald Spielstandpfad, Marktmenü und Verkaufsstellen bereitstehen. Kein Konsolenbefehl, keine Entwicklerkonsole und keine Aktivierung einzelner Wirtschaftsoptionen notwendig. Bei Updates werden gespeicherte Einstellungen (auch bewusst deaktivierte Module), Marktverläufe und laufende Verträge beibehalten, nicht neu initialisiert. Ein alter deaktivierter Living-Economy-Zustand bleibt ebenfalls deaktiviert.
 5. Den Agrarmarkt im Spielmenü öffnen. Neue Warenmärkte auf einem bereits laufenden Spielstand erscheinen gegebenenfalls erst beim nächsten Monatswechsel.
 6. Bei einer Aktivierungssperre oder einem Abrechnungsfehler keine weiteren Lieferungen erzwingen. `log.txt` und den Diagnoseexport sichern und den Zustand prüfen lassen.
+
+## Sprache
+
+Dieselbe Mod-ZIP enthält Deutsch und Englisch. Die Mod verwendet beim Spielstart die LS25-Sprache; bei anderen eingestellten Sprachen wird Englisch verwendet. Nach einer Änderung der Spielsprache das Spiel neu starten. Menüs, Nachrichtenartikel, Vertragsbezeichnungen, fiktive Auftraggeber, Bedienmeldungen und Zahlen-/Datumsformate sind lokalisiert. Kartenabhängige Verkaufsstellennamen und Warenbezeichnungen liefert weiterhin LS25 bzw. die Karte. Interne Käufer- und Vertrags-IDs werden nicht übersetzt. Beim Wechsel der Spielsprache eines bestehenden Spielstands vorher sichern und offene Lieferziele prüfen, weil manche Karten Verkaufsstellen sprachabhängig benennen.
 
 ## Lieferverträge und persistenter Auftragsmarkt
 
@@ -96,7 +100,7 @@ Optimal: Spielversion, Living-Economy-Version, Karte, relevante weitere Mods, er
 
 ## Roadmap
 
-- 0.5.6.x: öffentliche Alpha, Feedback, Balancing, Karten- und Modkompatibilität, UI-Übersetzung.
+- 0.5.6.x: öffentliche Alpha, Feedback, Balancing, Karten- und Modkompatibilität, Verbesserung der Übersetzung.
 - 0.6.0: Agrarbörse und Warentermingeschäfte (geplant).
 - Später: Multiplayer-Synchronisierung, Unternehmensplanung und erweiterte Versorgungsketten.
 

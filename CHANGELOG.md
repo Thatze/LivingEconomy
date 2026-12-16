@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.5.6.1 — Bilingual public alpha (2026-12-16)
+
+- German and English localisation in one mod, selected from the FS25 game language at startup. English fallback for other configured languages.
+- Translated menus, dynamic market articles, forecasts, contract terminology, virtual buyer display names, delivery/settlement messages, dates and number formatting.
+- Fit longer English captions to menu and metric widths.
+- Read-only presentation translation; the economy, canonical news topics, stable buyer IDs, native destination names, price rolls and save schema remain unchanged.
+- Added German/English mock-render and localisation tests. Native game verification remains outstanding.
+
+
 ## v0.5.6.0 — First public alpha (2026-12-16)
 
 First public release of Living Economy. It consolidates the 0.5.5.10 development build, including the latest contract price and quantity fixes. No new economic model changes or save schema changes have been introduced for this release.

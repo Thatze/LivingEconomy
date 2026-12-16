@@ -1,5 +1,7 @@
 -- SPDX-License-Identifier: GPL-3.0-only
 -- Copyright (C) 2026 Living Economy contributors
+local Locale=LEMarketLocale or {t=function(value) return value end,isGerman=function() return not g_languageShort or g_languageShort=="de" end,buyer=function(value) return value end}
+local T=Locale.t
 -- Market Core alpha. Native transactions remain authoritative.
 local E=LEMarketEngine
 local W=LEWorldMarket
@@ -7,7 +9,7 @@ local L=LELiveMarket
 local C=LEMarketContracts
 local D,U=LEMarketUIData,LEAgrarMarketUI
 local M={}
-local VERSION='0.5.6.0'
+local VERSION='0.5.6.1'
 local unpackValues=table.unpack or unpack
 local function pack(...) return {n=select('#',...),...} end
 LEMarketDiagnostics={lines={},dropped=0}
@@ -23,8 +25,8 @@ diag.log=log
 function M:exportDiagnostics()
     -- Use GIANTS XML API (same mechanism as saved market state). No dependence
     -- on Lua io/os or permission to read the live game log.
-    if type(getUserProfileAppPath)~='function' then return false,'Profilpfad nicht verfügbar' end
-    local ok,root=pcall(getUserProfileAppPath); if not ok or type(root)~='string' or root=='' then return false,'Profilpfad nicht verfügbar' end
+    if type(getUserProfileAppPath)~='function' then return false,T('Profilpfad nicht verfügbar') end
+    local ok,root=pcall(getUserProfileAppPath); if not ok or type(root)~='string' or root=='' then return false,T('Profilpfad nicht verfügbar') end
     if root:sub(-1)~='/' and root:sub(-1)~='\\' then root=root..'/' end
     local filename=root..'LivingEconomy_Testbericht.xml'; local xml
     local ok,err=pcall(function()
@@ -364,7 +366,7 @@ function M:sales(name)
     if not self.state or self.failed then return 'LEMarket: unavailable' end
     self:advanceClock();self:watchSales()
     if name=='on' or name=='off' then
-        if self.state.live then return 'LEMarket: Live-Abrechnung zuerst deaktivieren' end
+        if self.state.live then return T('LEMarket: Live-Abrechnung zuerst deaktivieren') end
         self.state.salesImpactEnabled=name=='on'
         if name=='off' then for _,g in pairs(self.state.goods) do g.pendingSales=0 end end
         log('SALES_MODULE',self.state.salesImpactEnabled); return 'LEMarket: monthly sales impact '..name
@@ -519,15 +521,15 @@ function M:drawHistory(p)
         if change then textAt(left,y+h*.895,.012,string.format(german and '%+.1f %% zum Vormonat (Stichprobe)' or '%+.1f %% vs previous month (sample)',change),change>0 and .65 or .93,change>0 and .83 or .43,change>0 and .27 or .37) end
         if outlook then local f=graph.forecast[#graph.forecast]; local pct=(f.price/graph.currentPrice-1)*100; local direction=math.abs(pct)<3 and (german and 'stabil' or 'stable') or pct>0 and (german and 'steigend' or 'rising') or (german and 'fallend' or 'falling')
             textAt(x+w*.57,y+h*.95,.014,(german and 'Ausblick +6 M.: ' or 'Outlook +6m: ')..direction,.91,.70,.34)
-            textAt(x+w*.57,y+h*.895,.011,string.format('Modellband: %.0f–%.0f EUR',f.low,f.high),.91,.70,.34)
+            textAt(x+w*.57,y+h*.895,.011,string.format(T('Modellband: %.0f–%.0f EUR'),f.low,f.high),.91,.70,.34)
         end
         self.priceHits={hits={},focus=0}; local hits=self.priceHits
         if self.priceMouseHook then
             local yy=y+h*.79; local hh=h*.075
-            for i,n in ipairs({3,12,36}) do U.button(hits,left+(i-1)*w*.12,yy,w*.115,hh,n==36 and '3 Jahre' or n..' M.',function() self:chartRange(n) end,self.chartMonths==n) end
-            U.button(hits,x+w*.49,yy,w*.22,hh,self.priceForecastHidden and 'Prognose aus' or 'Prognose an',function() self.priceForecastHidden=not self.priceForecastHidden; self:refreshChart() end,not self.priceForecastHidden)
-            U.button(hits,x+w*.725,yy,w*.235,hh,'Agrarmarkt >',function() U.open(self,a.name) end,false)
-        else textAt(left,y+h*.81,.011,german and 'Details und Nachrichten im Agrarmarkt' or 'Details and news in the Agrarmarkt',.73,.80,.87) end
+            for i,n in ipairs({3,12,36}) do U.button(hits,left+(i-1)*w*.12,yy,w*.115,hh,n==36 and T('3 Jahre') or n..T(' M.'),function() self:chartRange(n) end,self.chartMonths==n) end
+            U.button(hits,x+w*.49,yy,w*.22,hh,self.priceForecastHidden and T('Prognose aus') or T('Prognose an'),function() self.priceForecastHidden=not self.priceForecastHidden; self:refreshChart() end,not self.priceForecastHidden)
+            U.button(hits,x+w*.725,yy,w*.235,hh,T('Agrarmarkt >'),function() U.open(self,a.name) end,false)
+        else textAt(left,y+h*.81,.011,german and 'Details und Nachrichten im Agrarmarkt' or T('Details and news in the Agrarmarkt'),.73,.80,.87) end
     else
     textAt(left,y+h*0.95,0.014,headline)
     local good=a.name and self.state.goods[a.name]
@@ -592,7 +594,7 @@ function M:drawHistory(p)
         local xx=left+(m-graph.first)/span*width
         drawLine2D(xx,bottom,xx,top,line*0.5,0.7,0.7,0.7,0.18)
         if m==graph.last or m==self.state.month or (m<=self.state.month and (self.state.month-m)%math.max(1,math.ceil((self.chartMonths or 12)/6))==0) or (m>self.state.month and (m-self.state.month)%2==0) then
-            textAt(xx-0.012,bottom-h*0.09,0.011,m==self.state.month and outlook and (german and 'Heute' or 'Now') or m>self.state.month and ('+'..(m-self.state.month)..'M') or months[m%12+1])
+            textAt(xx-0.012,bottom-h*0.09,0.011,m==self.state.month and outlook and (german and T('Heute') or 'Now') or m>self.state.month and ('+'..(m-self.state.month)..T('M')) or months[m%12+1])
         end
     end
     local prev
@@ -673,7 +675,7 @@ function M:installChart()
                     end
                 end
                 if g and not M.visual.graph then
-                    if M.marketPageReady then msg=msg..'\n'..(german and 'Weitere Informationen im Agrarmarkt.' or 'See Agrarmarkt for details.') else
+                    if M.marketPageReady then msg=msg..'\n'..(german and 'Weitere Informationen im Agrarmarkt.' or T('See Agrarmarkt for details.')) else
                         local current,previous,effect=LEMarketChart.salesLines(M.state,name,german); msg=msg..'\n'..current..'\n'..previous..'\n'..effect
                     end
                 end
@@ -727,10 +729,10 @@ function M:installMarketUI()
     end
 end
 function M:marketUICommand(mode,name)
-    if not U or not self.uiArchive then return 'LEMarket: Agrarmarkt unavailable' end
-    if mode=='open' then if not self.marketPageReady or not U.open(self,name and string.upper(name)) then return 'LEMarket: Agrarmarkt unavailable; see UI_FALLBACK' end; return 'LEMarket: Agrarmarkt' end
+    if not U or not self.uiArchive then return T('LEMarket: Agrarmarkt unavailable') end
+    if mode=='open' then if not self.marketPageReady or not U.open(self,name and string.upper(name)) then return T('LEMarket: Agrarmarkt unavailable; see UI_FALLBACK') end; return T('LEMarket: Agrarmarkt') end
     if mode=='search' or mode=='industry' or mode=='contracts' then
-        local f=self.marketFrame; if not f or not f.ui then return 'LEMarket: Agrarmarkt unavailable' end
+        local f=self.marketFrame; if not f or not f.ui then return T('LEMarket: Agrarmarkt unavailable') end
         local u=f.ui; U.releaseSearch(u); u.tab=mode=='search' and 2 or mode=='contracts' and 7 or 5
         U.applySearch(u,mode=='search' and 'searchMarket' or mode=='contracts' and 'searchContracts' or 'searchIndustry',name or '')
         return 'LEMarket: search filter updated'
@@ -759,7 +761,7 @@ end
 function M:cmd(mode)
     if not self.state or self.failed then return 'LEMarket: unavailable, see log' end
     if mode=='on' then local ok,why=self:enable(); log(ok and 'ENABLED' or 'BLOCKED',why or 'test save only'); return ok and 'LEMarket: active' or ('LEMarket: '..why) end
-    if mode=='off' and self.state.live then return 'LEMarket: zuerst Live-Abrechnung deaktivieren (leMarketWorld live off)' end
+    if mode=='off' and self.state.live then return T('LEMarket: zuerst Live-Abrechnung deaktivieren (leMarketWorld live off)') end
     if mode=='off' then self:deactivate(); log('DISABLED'); return 'LEMarket: native prices restored' end
     log('STATUS',self.state.enabled,self.state.month)
     log('SETTINGS','season='..self.state.seasonStrength,'goods='..tostring(self.catalogCount),'hour='..tostring(self.hour),'balance='..tostring(self.state.balanceEnabled),'salesImpact='..tostring(self.state.salesImpactEnabled),'virtual='..tostring(self.state.virtualEnabled),'region='..self.state.regionScale,'regionMode='..self.state.regionMode,'links='..tostring(self.state.linksEnabled))
@@ -773,7 +775,7 @@ function M:history(name)
     return 'LEMarket: history in log.txt'
 end
 function M:shock(name,value)
-    if self.state and self.state.live then return 'LEMarket: Live-Abrechnung zuerst deaktivieren' end
+    if self.state and self.state.live then return T('LEMarket: Live-Abrechnung zuerst deaktivieren') end
     if not self.state or not self.state.enabled then return 'LEMarket: activate first' end
     name=string.upper(tostring(name)); local g=self.state.goods[name]; local f=tonumber(value)
     if not g or not self.activeNames[name] or not E.valid(f) or f<0.55 or f>1.65 then return 'Usage: leMarketShock WHEAT 0.7 (0.55-1.65)' end
@@ -817,7 +819,7 @@ end
 function M:balance(name,supply,demand,stock)
     if not self.state or self.failed then return 'LEMarket: unavailable' end
     if name=='on' or name=='off' then
-        if self.state.live then return 'LEMarket: Live-Abrechnung zuerst deaktivieren' end
+        if self.state.live then return T('LEMarket: Live-Abrechnung zuerst deaktivieren') end
         self:watchSales(); self.state.balanceEnabled=name=='on'; if name=='off' then for _,g in pairs(self.state.goods) do g.pendingSales=0 end end; self:refreshFactors(); self:refreshChart(); log('BALANCE_MODULE',self.state.balanceEnabled); return 'LEMarket: balance module '..name
     end
     name=string.upper(tostring(name or 'WHEAT')); local g=self.state.goods[name]
@@ -832,7 +834,7 @@ function M:balance(name,supply,demand,stock)
     return 'LEMarket: balance in log'
 end
 function M:virtual(name)
-    if self.state and self.state.live and (name=='on' or name=='off') then return 'LEMarket: Live-Abrechnung zuerst deaktivieren' end
+    if self.state and self.state.live and (name=='on' or name=='off') then return T('LEMarket: Live-Abrechnung zuerst deaktivieren') end
     if not self.state or self.failed then return 'LEMarket: unavailable' end
     if name=='on' or name=='off' then
         self.state.virtualEnabled=name=='on'
@@ -846,7 +848,7 @@ function M:virtual(name)
     return 'LEMarket: virtual flows in log'
 end
 function M:region(mode)
-    if self.state and self.state.live and mode and mode~='status' then return 'LEMarket: Live-Abrechnung zuerst deaktivieren' end
+    if self.state and self.state.live and mode and mode~='status' then return T('LEMarket: Live-Abrechnung zuerst deaktivieren') end
     if not self.state or self.failed then return 'LEMarket: unavailable' end
     local s=self.state; local side=g_currentMission and g_currentMission.terrainSize
     local auto=E.areaScale(side)
@@ -862,7 +864,7 @@ function M:region(mode)
     return 'LEMarket: regional scale in log (future settlements)'
 end
 function M:links(mode)
-    if self.state and self.state.live and (mode=='on' or mode=='off') then return 'LEMarket: Live-Abrechnung zuerst deaktivieren' end
+    if self.state and self.state.live and (mode=='on' or mode=='off') then return T('LEMarket: Live-Abrechnung zuerst deaktivieren') end
     if not self.state or self.failed then return 'LEMarket: unavailable' end
     local s=self.state
     if mode=='on' or mode=='off' then s.linksEnabled=mode=='on'; log('LINKS_MODULE',s.linksEnabled); return 'LEMarket: cereal substitution '..mode..' (next month)' end
@@ -1105,7 +1107,7 @@ function M:world(mode,value)
         else return 'LEMarket: live on/off' end
         self:refreshFactors();self:refreshChart();return 'LEMarket: live '..value
     end
-    if s.live and mode and mode~='status' and mode~='forecast' then return 'LEMarket: Live-Abrechnung zuerst deaktivieren' end
+    if s.live and mode and mode~='status' and mode~='forecast' then return T('LEMarket: Live-Abrechnung zuerst deaktivieren') end
     if mode=='on' then s.worldEnabled=true; s.virtualEnabled=true
     elseif mode=='off' then s.worldEnabled=false
     elseif mode=='calibrate' then self:calibrateWorld(); self:discoverRecipeLinks()
@@ -1206,7 +1208,7 @@ function M:batchTest(mode)
     for key,r in pairs(self.state.contractRelations or {}) do log('CONTRACT_RELATION',key,r.score,r.success,r.failed) end
     for key,r in pairs(self.state.contractVirtual or {}) do log('CONTRACT_VIRTUAL',key,r.month,r.target,r.delivered,r.success,r.failed) end
     for _,c in ipairs(self:contractOffers()) do log('CONTRACT_WINDOW',c.good,c.station,C.kind(c),'buyer='..tostring(c.buyer),'route='..tostring(c.receiver),'channel='..tostring(c.channel or 'local'),'offer='..tostring(c.offerId),'acceptUntil='..tostring(c.acceptUntil),'start='..C.start(c),'end='..c.deadline,'amount='..c.amount,'size='..tostring(c.size),'stock='..tostring(c.stockAmount),'freeStock='..tostring(c.stockFree),'baseHa='..tostring(c.planBaseHa),'intensiveHa='..tostring(c.planIntensiveHa),'ownedHa='..tostring(c.ownedArea),'freeHa='..tostring(c.freeArea),'crisisThreshold='..tostring(c.crisisThreshold),'crisisCovered='..tostring(c.crisisCovered)) end
-    local yes,why=self:exportDiagnostics(); return yes and 'Testbericht gespeichert: LivingEconomy_Testbericht.xml' or 'Testbericht in log.txt (Export nicht verfügbar: '..tostring(why)..')' 
+    local yes,why=self:exportDiagnostics(); return yes and T('Testbericht gespeichert: LivingEconomy_Testbericht.xml') or T('Testbericht in log.txt (Export nicht verfügbar: ')..tostring(why)..')' 
 end
 function M:chartRange(value)
     local n=tonumber(value)
@@ -1375,7 +1377,7 @@ function M:contractMissionFeedback(farm,obj,id,reason)
     local n=C.stationName(obj) or '?';local good=self.ids[id] or tostring(id)
     local tag=tostring(self.state.month)..':'..farm..':'..n..':'..good..':'..reason
     self.contractMissionNotice=self.contractMissionNotice or {}
-    self.contractLastFailure={farm=farm,station=n,good=good,text='Keine Vertragszuordnung: '..(reason:find('matching-delivery:',1,true)==1 and 'LS25-Lieferauftrag hat Vorrang.' or 'Auftragszuordnung nicht sicher.')}
+    self.contractLastFailure={farm=farm,station=n,good=good,text=T('Keine Vertragszuordnung: ')..(reason:find('matching-delivery:',1,true)==1 and T('LS25-Lieferauftrag hat Vorrang.') or T('Auftragszuordnung nicht sicher.'))}
     if self.contractMissionNotice[tag] then return end
     self.contractMissionNotice[tag]=true
     log('CONTRACT_MISSION_BYPASS',farm,n,good,reason)
@@ -1392,13 +1394,13 @@ function M:contractBook(amount,farm)
     return true
 end
 function M:contractSettlement(c)
-    if not c or c.farm~=self:contractFarm() or not C.invoice(c) then return 'Keine offene Abrechnung' end
-    local mission=g_currentMission;if not mission or mission.isServer==false or type(mission.addMoney)~='function' or not MoneyType or not (MoneyType.MISSIONS or MoneyType.SOLD_PRODUCTS or MoneyType.HARVEST_INCOME) then return 'Geldschnittstelle nicht verfügbar' end
+    if not c or c.farm~=self:contractFarm() or not C.invoice(c) then return T('Keine offene Abrechnung') end
+    local mission=g_currentMission;if not mission or mission.isServer==false or type(mission.addMoney)~='function' or not MoneyType or not (MoneyType.MISSIONS or MoneyType.SOLD_PRODUCTS or MoneyType.HARVEST_INCOME) then return T('Geldschnittstelle nicht verfügbar') end
     if C.settle(self.state,c,function(net,farm)return self:contractBook(net,farm) end) then
         log('CONTRACT_SETTLED',c.id,c.good,'net='..c.settlement,'penalty='..c.penalty,'held='..c.withheld);self.contractOfferCache=nil
-        return ('Abgerechnet: %.2f EUR (Strafe %.2f EUR)'):format(c.settlement,c.penalty)
+        return (T('Abgerechnet: %.2f EUR (Strafe %.2f EUR)')):format(c.settlement,c.penalty)
     end
-    log('CONTRACT_SETTLEMENT_UNCERTAIN',c.id);return 'Abrechnung nicht bestätigt – Diagnose exportieren'
+    log('CONTRACT_SETTLEMENT_UNCERTAIN',c.id);return T('Abrechnung nicht bestätigt – Diagnose exportieren')
 end
 -- Use the game's existing navigation target. Never create an approximate
 -- point or change the station, transaction or saved contract data.
@@ -1447,12 +1449,12 @@ function M:contractMapMark(c,toggle)
         log('CONTRACT_MAP_UNAVAILABLE',name or '?',reason);return false,message
     end
     if type(name)~='string' or not mission or type(mission.setMapTargetHotspot)~='function' then
-        return fail('api','Kartenmarkierung nicht verfügbar')
+        return fail('api',T('Kartenmarkierung nicht verfügbar'))
     end
     if toggle and self:contractMapIsMarked(c) then
         local ok=pcall(mission.setMapTargetHotspot,mission,nil)
-        if ok and mission.currentMapTargetHotspot==nil then self.contractMapTarget=nil;log('CONTRACT_MAP_CLEAR',name);return true,'Markierung entfernt' end
-        return fail('clear','Markierung konnte nicht entfernt werden')
+        if ok and mission.currentMapTargetHotspot==nil then self.contractMapTarget=nil;log('CONTRACT_MAP_CLEAR',name);return true,T('Markierung entfernt') end
+        return fail('clear',T('Markierung konnte nicht entfernt werden'))
     end
     local ok,h,why=pcall(function()
         local selected
@@ -1465,25 +1467,25 @@ function M:contractMapMark(c,toggle)
         if not selected then return nil,'station missing' end
         return stationHotspot(selected),'missing or ambiguous hotspot'
     end)
-    if not ok or not h then return fail(ok and why or 'lookup error','Kein eindeutiger Kartenpunkt für diese Annahmestelle') end
+    if not ok or not h then return fail(ok and why or 'lookup error',T('Kein eindeutiger Kartenpunkt für diese Annahmestelle')) end
     if mission.currentMapTargetHotspot~=h then
         local applied=pcall(mission.setMapTargetHotspot,mission,h)
-        if not applied or mission.currentMapTargetHotspot~=h then return fail('set','Kartenmarkierung nicht bestätigt') end
+        if not applied or mission.currentMapTargetHotspot~=h then return fail('set',T('Kartenmarkierung nicht bestätigt')) end
     end
     self.contractMapTarget={station=name,hotspot=h}
-    log('CONTRACT_MAP_MARK',name,c.good or '?');return true,'Kartenmarkierung gesetzt: '..name
+    log('CONTRACT_MAP_MARK',name,c.good or '?');return true,T('Kartenmarkierung gesetzt: ')..name
 end
 function M:contractCommand(mode,id)
-    if not self.state or self.failed or not self.state.enabled then return 'Markt nicht aktiv' end
+    if not self.state or self.failed or not self.state.enabled then return T('Markt nicht aktiv') end
     local s=self.state;C.expire(s);local c=C.find(s,tonumber(id));local own=c and c.farm==self:contractFarm()
-    if mode=='accept' then local o=self:contractOffers()[tonumber(id) or 0]; c=C.accept(s,o);if c then self.contractOfferCache=nil;self.contractSelected=c.id;self:syncContractProbe();log('CONTRACT_ACCEPT',c.id,c.good,c.station,c.amount,c.price,c.farm);local marked=self:contractMapMark(c,false);return marked and 'Vertrag angenommen – Kartenmarkierung gesetzt' or 'Vertrag angenommen – kein Kartenpunkt verfügbar' end
-    elseif mode=='priority' and own and c.status=='active' then if s.contractPriority==c.id then s.contractPriority=nil else s.contractPriority=c.id end;return s.contractPriority and 'Lieferprioritaet gesetzt' or 'Lieferprioritaet entfernt'
+    if mode=='accept' then local o=self:contractOffers()[tonumber(id) or 0]; c=C.accept(s,o);if c then self.contractOfferCache=nil;self.contractSelected=c.id;self:syncContractProbe();log('CONTRACT_ACCEPT',c.id,c.good,c.station,c.amount,c.price,c.farm);local marked=self:contractMapMark(c,false);return marked and T('Vertrag angenommen – Kartenmarkierung gesetzt') or T('Vertrag angenommen – kein Kartenpunkt verfügbar') end
+    elseif mode=='priority' and own and c.status=='active' then if s.contractPriority==c.id then s.contractPriority=nil else s.contractPriority=c.id end;return s.contractPriority and T('Lieferprioritaet gesetzt') or T('Lieferprioritaet entfernt')
     elseif mode=='settle' and own then return self:contractSettlement(c)
     elseif mode=='cancel' and own and c.status=='active' and c.financial==1 then c.status='cancelled';return self:contractSettlement(c)
-    elseif mode=='toggle' or mode=='off' or mode=='on' then s.contractAuto=mode=='on' or (mode=='toggle' and s.contractAuto==false);return s.contractAuto and 'Automatische Vertragslieferung an' or 'Freier Verkauf aktiv'
-    elseif mode=='key' or mode=='arm' then return 'Normales Abladen mit I verwenden'
-    elseif mode=='probe' then self:syncContractProbe();log('CONTRACT_PROBE_STATUS','auto='..tostring(s.contractAuto~=false),#self:contractOffers());return 'Diagnose im Bericht'
-    end;return 'Keine passende Aktion / kein Angebot'
+    elseif mode=='toggle' or mode=='off' or mode=='on' then s.contractAuto=mode=='on' or (mode=='toggle' and s.contractAuto==false);return s.contractAuto and T('Automatische Vertragslieferung an') or T('Freier Verkauf aktiv')
+    elseif mode=='key' or mode=='arm' then return T('Normales Abladen mit I verwenden')
+    elseif mode=='probe' then self:syncContractProbe();log('CONTRACT_PROBE_STATUS','auto='..tostring(s.contractAuto~=false),#self:contractOffers());return T('Diagnose im Bericht')
+    end;return T('Keine passende Aktion / kein Angebot')
 end
 local function validCounter(v) return E.valid(v) and v>=0 end
 function M:contractCandidates(obj,farm,id,toolType)
@@ -1554,7 +1556,7 @@ function M:contractSale(original,obj,farm,litres,id,...)
             local ex=byStation[id] or {litres=0,paid=0};ex.litres=ex.litres+direct;ex.paid=ex.paid+paid;byStation[id]=ex
         end
         C.commitDelivery(plan,used,total*ratio);self.contractOfferCache=nil;self.contractProbeCount=(self.contractProbeCount or 0)+1; if self.contractProbeCount<=200 or self.contractProbeCount%100==0 or plan[#plan].c.status=='completed' then log('CONTRACT_DELIVERY',self.ids[id],C.stationName(obj),'litres='..dr,'contract='..used,'surplus='..(dr-used),'held='..(total*ratio),'paid='..(total*(1-ratio))) end
-        for _,item in ipairs(plan) do if item.c.status=='completed' and mission.addIngameNotification and FSBaseMission and FSBaseMission.INGAME_NOTIFICATION_INFO then pcall(mission.addIngameNotification,mission,FSBaseMission.INGAME_NOTIFICATION_INFO,'Living Economy: Vertrag vollständig – im Agrarmarkt abrechnen') end end
+        for _,item in ipairs(plan) do if item.c.status=='completed' and mission.addIngameNotification and FSBaseMission and FSBaseMission.INGAME_NOTIFICATION_INFO then pcall(mission.addIngameNotification,mission,FSBaseMission.INGAME_NOTIFICATION_INFO,T('Living Economy: Vertrag vollständig – im Agrarmarkt abrechnen')) end end
     elseif dr>0 and not missionConsumed then for _,c in ipairs(list) do c.technicalHold=1 end;self.contractFallbackCount=(self.contractFallbackCount or 0)+1;if self.contractFallbackCount<=30 or self.contractFallbackCount%100==0 then log('CONTRACT_NATIVE_FALLBACK',self.ids[id],'received='..dr,'counterPaid='..dp,'capturedBase='..base,'capturedTotal='..total) end end
     if not result[1] then error(result[2],0) end;return unpackValues(result,2,result.n)
 end

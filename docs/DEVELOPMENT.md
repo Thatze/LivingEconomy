@@ -2,6 +2,8 @@
 
 ## Layout
 
+- `scripts/MarketLocale.lua`: German source text and English display translations; loaded before all UI modules. Do not translate canonical saved strings, station names or simulation keys.
+
 - `modDesc.xml`: metadata and ordered Lua entry points.
 - `scripts/MarketEngine.lua`, `WorldMarket.lua`, `LiveMarket.lua`: market and commodity-flow model.
 - `scripts/MarketContracts.lua`: contract board, price rules, delivery and persistence model.
@@ -30,7 +32,7 @@ The offline suites use mocked game APIs where needed. They do not replace testin
 1. Update `modDesc.xml` and the version constant in `MarketIntegration.lua`; update the version assertion in `tests/test.lua` and public documentation.
 2. Run the full regression suite; build the mod.
 3. Test on a backed-up singleplayer save: fresh activation, old-save update, contract delivery and settlement, regular sales, save/reload and logs. Verify native missions retain priority.
-4. Create a Git tag for the matching source (e.g. `v0.5.6.0`); attach the unmodified `dist/FS25_LivingEconomy.zip` to the matching GitHub release. The source must correspond to the distributed ZIP.
+4. Create a Git tag for the matching source (e.g. `v0.5.6.1`); attach the unmodified `dist/FS25_LivingEconomy.zip` to the matching GitHub release. The source must correspond to the distributed ZIP.
 5. Update the changelog and document limitations. Do not publish private diagnostics or player saves.
 
 ## Diagnostics

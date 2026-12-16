@@ -1,12 +1,12 @@
 # Living Economy for Farming Simulator 25
 
-**First public alpha · v0.5.6.0 · PC singleplayer · GPL-3.0**
+**First public alpha · v0.5.6.1 · PC singleplayer · GPL-3.0**
 
 Living Economy adds a simulated agricultural economy to Farming Simulator 25. Rather than simply changing prices at random, it models regional agriculture, supply, industrial demand, final consumers, inventory and seasonal production. Sell now, store your harvest, plan a new crop or agree to a fixed-price delivery: your decisions interact with a changing market.
 
 [Deutsch](README.de.md) · [Changelog](CHANGELOG.md) · Development and testing: see `docs/DEVELOPMENT.md` in the source package
 
-> This is the first public alpha, not a fully validated stable release. It was developed for FS25 version 1.25.1.0 (modDesc 116) and tested during development on Illschwang. Other maps, game versions and mod combinations need community testing. The in-game interface is primarily German at present. Multiplayer is deliberately disabled.
+> This is the first public alpha, not a fully validated stable release. It was developed for FS25 version 1.25.1.0 (modDesc 116) and tested during development on Illschwang. Other maps, game versions and mod combinations need community testing. The mod supports German and English; it follows the game language at startup (other languages use English). Multiplayer is deliberately disabled.
 
 ## What it adds
 
@@ -31,6 +31,10 @@ The virtual economy is a model: it does not spawn autonomous tractors or physica
 5. Load your game and open **Agrarmarkt** in the game menu. The economy activates automatically on first use; no console command or additional settings activation is required.
 
 When updating, existing Living Economy settings, market history and accepted contracts are preserved. An economy deliberately disabled in an older save stays disabled. Supported additional commodities may first appear after the next in-game month change. Do not downgrade without restoring the pre-update savegame backup.
+
+## Language
+
+Use the same ZIP for both languages. Select German or English in FS25 and restart the game before loading the mod. German is displayed when the game language is German; English is used for other configured languages. The market menus, news editorials, contract labels, virtual buyer descriptions, diagnostics action messages and number/date formats are localised. Map-supplied selling-station names and commodity names come from FS25 or the map; internal identifiers remain unchanged. When changing a game's language on an existing save, back it up and verify open contract destinations, because some maps may localise station names.
 
 ## Delivery contracts
 
@@ -75,7 +79,7 @@ When reporting a problem, include the mod and FS25 versions, map, relevant mods,
 
 ## Roadmap
 
-- **0.5.6.x:** public alpha feedback, balancing, UI localisation and compatibility fixes.
+- **0.5.6.x:** public alpha feedback, balancing, localisation refinements and compatibility fixes.
 - **0.6.0:** planned agricultural futures and expanded market planning.
 - **Later:** multiplayer synchronisation and dedicated-server support, expanded business relationships and supply chains.
 

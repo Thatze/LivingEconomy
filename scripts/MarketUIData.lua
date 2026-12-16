@@ -1,17 +1,19 @@
 -- SPDX-License-Identifier: GPL-3.0-only
 -- Copyright (C) 2026 Living Economy contributors
+local Locale=LEMarketLocale or {t=function(value) return value end,isGerman=function() return not g_languageShort or g_languageShort=="de" end,buyer=function(value) return value end}
+local T=Locale.t
 -- Presentation model: separate from the simulation and its forecast RNG/signature.
 LEMarketUIData={}
 local D,E,W=LEMarketUIData,LEMarketEngine,LEWorldMarket
 D.crops={'WHEAT','BARLEY','OAT','MAIZE','CANOLA'}
-D.months={'Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez','Jan','Feb'}
-function D.date(m) m=math.floor(m); return D.months[m%12+1]..' · Jahr '..(math.floor((m+2)/12)+1) end
-function D.num(n,d) if not E.valid(n) then return '–' end; local a=string.format('%.'..(d or 0)..'f',n); local w,f=a:match('^(.-)%.(%d+)$'); w=w or a; local sign=w:sub(1,1)=='-' and '-' or ''; w=w:gsub('^-',''):reverse():gsub('(%d%d%d)','%1.'):reverse():gsub('^%.',''); return sign..w..(f and ','..f or '') end
+D.months={T('Mär'),'Apr',T('Mai'),'Jun','Jul','Aug','Sep',T('Okt'),'Nov',T('Dez'),'Jan','Feb'}
+function D.date(m) m=math.floor(m); return D.months[m%12+1]..T(' · Jahr ')..(math.floor((m+2)/12)+1) end
+function D.num(n,d,forceGerman) if not E.valid(n) then return '–' end; local a=string.format('%.'..(d or 0)..'f',n); local w,f=a:match('^(.-)%.(%d+)$'); w=w or a; local sign=w:sub(1,1)=='-' and '-' or ''; local german=forceGerman==true or Locale.isGerman(); local sep=german and '.' or ','; w=w:gsub('^-',''):reverse():gsub('(%d%d%d)','%1'..sep):reverse():gsub('^[.,]',''); return sign..w..(f and (german and ',' or '.')..f or '') end
 local titleManager,titleMap
 function D.title(name)
     if titleManager~=g_fillTypeManager or not titleMap then titleManager=g_fillTypeManager; titleMap={}; for _,v in pairs(g_fillTypeManager and g_fillTypeManager.fillTypes or {}) do if v.name and type(v.title)=='string' then titleMap[v.name]=v.title end end end
     if titleMap[name] then return titleMap[name] end
-    return ({WHEAT='Weizen',BARLEY='Gerste',OAT='Hafer',MAIZE='Mais',CANOLA='Raps',MILK='Milch',FLOUR='Mehl',BREAD='Brot',CHEESE='Käse',SILAGE='Silage',DRYGRASS_WINDROW='Heu',EGG='Eier',BUFFALOMILK='Büffelmilch',GOATMILK='Ziegenmilch',CAKE='Kuchen',CANOLA_OIL='Rapsöl',BUTTER='Butter',BOTTLEDMILK='Milch (abgefüllt)',MILK_BOTTLED='Milch (abgefüllt)',MOZZARELLA='Mozzarella'})[name] or name
+    return ({WHEAT=T('Weizen'),BARLEY=T('Gerste'),OAT=T('Hafer'),MAIZE=T('Mais'),CANOLA=T('Raps'),MILK=T('Milch'),FLOUR=T('Mehl'),BREAD=T('Brot'),CHEESE=T('Käse'),SILAGE='Silage',DRYGRASS_WINDROW=T('Heu'),EGG=T('Eier'),BUFFALOMILK=T('Büffelmilch'),GOATMILK=T('Ziegenmilch'),CAKE=T('Kuchen'),CANOLA_OIL=T('Rapsöl'),BUTTER='Butter',BOTTLEDMILK=T('Milch (abgefüllt)'),MILK_BOTTLED=T('Milch (abgefüllt)'),MOZZARELLA='Mozzarella'})[name] or name
 end
 function D.names(s) local a={}; for n in pairs(s.goods) do if not s.activeNames or s.activeNames[n] then a[#a+1]=n end end; table.sort(a,function(a,b) local x,y=D.title(a),D.title(b); if x==y then return a<b end; return x<y end); return a end
 function D.area(s,name)
@@ -65,11 +67,11 @@ function D.topic(msg)
     if msg:find('Rohstoffkosten',1,true) then return 'costs' end
     return 'other'
 end
-local headlines={unaccepted='Angebot übersteigt die Abnahme',restock='Handel will seine Vorräte aufstocken',destock='Handel reduziert seine Bestellungen',shortage='Nachfrage kann nicht gedeckt werden',cropEvent='Risiko für die kommende Ernte',productionEvent='Produktion unter Druck',demandUp='Nachfrage zieht an',demandDown='Nachfrage bricht ein',weakHarvest='Schwache Ernte möglich',pastHarvest='Letzte Ernte unter Normalertrag',acreage='Größere Anbauflächen gemeldet',scarcity='Weitere Knappheit möglich',surplus='Hohe Lagerbestände',costs='Rohstoffkosten verändern sich',denied='Vorwarnung bestätigt sich nicht',expired='Marktstörung ist ausgelaufen',other='Neue Marktlage'}
-local alternatives={shortage={'Lieferengpass belastet den Handel','Abnehmer suchen dringend Ware'},cropEvent={'Ernteaussichten trüben sich ein','Ertragseinbußen zeichnen sich ab'},productionEvent={'Lieferangebot gerät unter Druck','Erzeugung fällt vorübergehend zurück'},demandUp={'Abnehmer erhöhen ihren Bedarf','Handel erwartet mehr Bestellungen'},demandDown={'Kaufinteresse lässt spürbar nach','Abnehmer drosseln Bestellungen'},weakHarvest={'Ernteaussichten bleiben verhalten','Schwächere Ernte möglich'},pastHarvest={'Erträge bleiben hinter Erwartungen zurück','Unterdurchschnittliche Ernte gemeldet'},acreage={'Mehr Fläche für die nächste Ernte','Größere Aussaat verändert Aussichten'},scarcity={'Reserven werden knapp','Versorgungslage bleibt angespannt'},surplus={'Volle Lager belasten den Markt','Reserven liegen über dem Normalniveau'},costs={'Rohstoffpreise verändern Kalkulation','Verarbeitungskosten in Bewegung'},denied={'Vorwarnung bestätigt sich nicht','Angekündigte Marktveränderung bleibt aus'}}
+local headlines={unaccepted=T('Angebot übersteigt die Abnahme'),restock=T('Handel will seine Vorräte aufstocken'),destock=T('Handel reduziert seine Bestellungen'),shortage=T('Nachfrage kann nicht gedeckt werden'),cropEvent=T('Risiko für die kommende Ernte'),productionEvent=T('Produktion unter Druck'),demandUp=T('Nachfrage zieht an'),demandDown=T('Nachfrage bricht ein'),weakHarvest=T('Schwache Ernte möglich'),pastHarvest=T('Letzte Ernte unter Normalertrag'),acreage=T('Größere Anbauflächen gemeldet'),scarcity=T('Weitere Knappheit möglich'),surplus=T('Hohe Lagerbestände'),costs=T('Rohstoffkosten verändern sich'),denied=T('Vorwarnung bestätigt sich nicht'),expired=T('Marktstörung ist ausgelaufen'),other=T('Neue Marktlage')}
+local alternatives={shortage={T('Lieferengpass belastet den Handel'),T('Abnehmer suchen dringend Ware')},cropEvent={T('Ernteaussichten trüben sich ein'),T('Ertragseinbußen zeichnen sich ab')},productionEvent={T('Lieferangebot gerät unter Druck'),T('Erzeugung fällt vorübergehend zurück')},demandUp={T('Abnehmer erhöhen ihren Bedarf'),T('Handel erwartet mehr Bestellungen')},demandDown={T('Kaufinteresse lässt spürbar nach'),T('Abnehmer drosseln Bestellungen')},weakHarvest={T('Ernteaussichten bleiben verhalten'),T('Schwächere Ernte möglich')},pastHarvest={T('Erträge bleiben hinter Erwartungen zurück'),T('Unterdurchschnittliche Ernte gemeldet')},acreage={T('Mehr Fläche für die nächste Ernte'),T('Größere Aussaat verändert Aussichten')},scarcity={T('Reserven werden knapp'),T('Versorgungslage bleibt angespannt')},surplus={T('Volle Lager belasten den Markt'),T('Reserven liegen über dem Normalniveau')},costs={T('Rohstoffpreise verändern Kalkulation'),T('Verarbeitungskosten in Bewegung')},denied={T('Vorwarnung bestätigt sich nicht'),T('Angekündigte Marktveränderung bleibt aus')}}
 function D.headline(n)
     local t=D.topic(n.message); local v=alternatives[t]; local variant=E.hash(n.name..':'..t..':'..tostring(n.month or 0),3181)%3
-    local h=(variant==0 or t=='demandDown') and headlines[t] or (v and v[variant] or headlines[t]); if n.kind=='rumor' and (n.facts or {}).rumorProbability then h=({cropEvent='Schwächere Ernte möglich',productionEvent='Lieferausfälle möglich',demandUp='Mehr Nachfrage möglich',demandDown='Nachfragerückgang möglich'})[t] or ('Ausblick: '..h) end
+    local h=(variant==0 or t=='demandDown') and headlines[t] or (v and v[variant] or headlines[t]); if n.kind=='rumor' and (n.facts or {}).rumorProbability then h=({cropEvent=T('Schwächere Ernte möglich'),productionEvent=T('Lieferausfälle möglich'),demandUp=T('Mehr Nachfrage möglich'),demandDown=T('Nachfragerückgang möglich')})[t] or (T('Ausblick: ')..h) end
     return D.title(n.name)..': '..h
 end
 local trackFields={'startPrice','originMonth','startKnown','lastPrice','observedMonth','effect','effectMonth','peakEffect','peakMonth','productionDelta','result','resolved','forecastOrigin','forecast1','forecast3','forecast6','low6','high6','actual1','actual3','actual6','latestProbability','revisionMonth'}
@@ -227,7 +229,7 @@ function D.capture(s,a)
         if g.rumorResult==2 and g.rumorResolved==s.month-1 and s.eventsEnabled and s.worldEnabled and s.virtualEnabled and s.balanceEnabled then candidates[#candidates+1]={message='Analyse: Geruecht nicht bestaetigt',kind='analysis',facts=D.snapshot(s,name)} end
         if #candidates==0 then
             local q=D.snapshot(s,name); local kind=msg:find('Geruecht',1,true) and 'rumor' or 'analysis'
-            if q.unmet and q.desired and q.unmet>math.max(1,q.desired*.03) then msg='Fehlbedarf: '..D.num(q.unmet)..' l konnten im Vormonat nicht gedeckt werden'; kind='analysis' end
+            if q.unmet and q.desired and q.unmet>math.max(1,q.desired*.03) then msg='Fehlbedarf: '..D.num(q.unmet,nil,true)..' l konnten im Vormonat nicht gedeckt werden'; kind='analysis' end
             candidates[1]={message=msg,kind=kind,facts=q}
         end
         local q=D.snapshot(s,name)
@@ -299,111 +301,111 @@ function D.captureLive(s,a)
 end
 -- Editorial copy uses frozen facts only. Fictional outlets have no access to
 -- hidden outcomes. Do not invent weather, export contracts or individual firms.
-local outlets={'AgrarMarkt Journal · Wirtschaftsredaktion','Land & Ernte · Marktbeobachtung','AgrarWirtschaft Aktuell · Redaktion','Institut für regionale Agrarmärkte · Marktbericht','Feld & Handel · Wirtschaftsredaktion'}
+local outlets={T('AgrarMarkt Journal · Wirtschaftsredaktion'),T('Land & Ernte · Marktbeobachtung'),T('AgrarWirtschaft Aktuell · Redaktion'),T('Institut für regionale Agrarmärkte · Marktbericht'),T('Feld & Handel · Wirtschaftsredaktion')}
 local editorial={
- unaccepted={'Der regionale Handel nimmt weniger Ware ab, als die Erzeuger anbieten.','Die Kaufbereitschaft und die freien Lagerplätze begrenzen die Abnahme.','Nicht abgenommene Ware kann den Wettbewerb um Käufer erhöhen und Ankaufspreise belasten.','Landwirte können Vorräte zurückhalten, sofern Platz und Haltbarkeit es erlauben. Die übrigen Marktfaktoren bleiben entscheidend.'},
- restock={'Der regionale Handel plant zusätzliche Einkäufe.','Die Beschaffungsplanung sieht eine Aufstockung der Reserven vor.','Zusätzliche Bestellungen können die Ankaufspreise stützen, sofern die Ware knapp bleibt.','Ob die Vorräte tatsächlich wachsen, hängt von den gelieferten Mengen ab. Erwartungen sind keine Lieferzusagen.'},
- destock={'Der regionale Handel fährt seine Beschaffung zurück.','Die vorhandenen Vorräte erlauben eine stärkere Versorgung aus eigenen Reserven.','Weniger Bestellungen können die Ankaufspreise belasten.','Künftige Ernten und Verbrauch entscheiden, wann die Händler wieder stärker einkaufen.'},
- expired={'Eine zeitlich begrenzte Marktstörung ist ausgelaufen.','Die bisherige Einschränkung oder zusätzliche Nachfrage gilt ab diesem Monat nicht mehr. Die Folgen für Lager und Liefermengen können jedoch fortbestehen.','Mit dem Ende der Störung entfällt ihr direkter Einfluss. Preise können sich erholen oder entspannen, je nach Art der Störung.','Ob sich der Handel normalisiert, entscheidet die weitere Entwicklung von Angebot, Bedarf und Reserven. Ein Ende des Ereignisses ist keine Garantie für eine sofortige Preisänderung.'},
- shortage={'Die Versorgung des regionalen Handels ist angespannt. Abnehmer konnten zuletzt nicht ihren gesamten Bedarf decken.','Die verfügbaren Lieferungen und Handelsreserven reichen nicht aus, um alle Bestellungen zu bedienen.','Knappheit kann die Ankaufspreise stützen, solange der Bedarf nicht zurückgeht.','Ob sich die Lage entspannt, hängt von neuen Lieferungen und dem Verbrauch ab. Betriebe können ihre verfügbaren Vorräte und die nächsten Erntetermine vergleichen.'},
- cropEvent={'Für die kommende Ernte zeichnen sich Ertragseinbußen ab.','Der regionalen Landwirtschaft steht eine schwächere Erzeugung bevor; genaue Ursachen wie Wetter oder Krankheiten sind nicht näher bekannt.','Ein geringeres Ernteaufkommen kann das Angebot verknappen. Bestehende Vorräte können den Preisdruck nach oben zunächst abfedern.','Entscheidend ist, wie viel Ware bis zur Ernte verfügbar bleibt. Eine schwache Ernte kann noch Monate später auf die Versorgung wirken.'},
- productionEvent={'Das regionale Lieferangebot fällt vorübergehend geringer aus.','Die Erzeugung ist eingeschränkt; wie einzelne Betriebe betroffen sind, ist nicht bekannt.','Bei unverändertem Bedarf könnten Käufer höhere Preise akzeptieren.','Mit einer Erholung der Erzeugung kann sich die Lage wieder entspannen. Entscheidend bleiben Liefermengen und Lagerreserven.'},
- demandUp={'Das Kaufinteresse auf dem regionalen Markt nimmt zu.','Abnehmer benötigen mehr Ware als zuvor erwartet; die Gründe einzelner Käufer sind nicht bekannt.','Zusätzliche Käufe können die Reserven abbauen und Ankaufspreise stützen.','Bleibt die Nachfrage hoch, kann der Aufwärtsdruck anhalten. Größere Liefermengen oder ein Ende des Nachfrageimpulses können ihn abschwächen.'},
- demandDown={'Der regionale Handel muss sich auf weniger Bestellungen einstellen.','Der Bedarf der Abnehmer ist gegenüber den bisherigen Erwartungen gesunken. Die Gründe einzelner Käufer sind nicht bekannt.','Weniger Käufe können die Lager füllen und Verkaufspreise unter Druck setzen.','Mit einer Rückkehr der Nachfrage kann sich der Markt wieder erholen. Bis dahin kommt es darauf an, ob Lieferanten ihr Angebot reduzieren oder Ware einlagern.'},
- weakHarvest={'Die Ernteaussichten bleiben verhalten.','Die bislang erwarteten Erträge liegen unter dem üblichen Niveau.','Ein schwächeres Ernteaufkommen kann die Preise stützen, wenn die Nachfrage stabil bleibt.','Die endgültige Erntemenge steht noch nicht fest. Bis zur Ernte können vorhandene Vorräte den Markt abfedern.'},
- pastHarvest={'Die zuletzt ermittelte Ertragslage fällt unterdurchschnittlich aus.','Der Ertrag lag unter dem üblichen Niveau.','Geringere Erträge können die verfügbaren Mengen begrenzen.','Wie lange sich dies auswirkt, hängt von den verbleibenden Vorräten und der nächsten Ernte ab.'},
- acreage={'Die regionale Landwirtschaft setzt stärker auf diese Kultur.','Die geschätzte Anbaufläche liegt über ihrer Ausgangsgröße. Bei normalen Erträgen kann daraus mehr Ware entstehen.','Ein wachsendes Angebot kann zur Ernte die Preise drücken, sofern der Bedarf nicht mitwächst.','Bis zur Ernte bleiben die bestehenden Vorräte wichtig. Ob das größere Angebot tatsächlich auf den Markt gelangt, hängt auch von den Erträgen ab.'},
- scarcity={'Die Reserven im regionalen Handel sind geschrumpft.','Die verfügbaren Lagerbestände liegen unter dem üblichen Niveau. Eine akute Versorgungslücke ist damit noch nicht belegt.','Weitere Knappheit könnte den Preis stützen.','Neue Lieferungen, nachlassende Nachfrage oder eine bevorstehende Ernte können die Lage entschärfen. Eine reine Bestandswarnung ist keine bestätigte Krise.'},
- surplus={'Der regionale Handel verfügt über überdurchschnittliche Reserven.','Die Bestände liegen über dem üblichen Niveau. Die genaue Ursache des Lageraufbaus ist nicht immer bekannt.','Hohe Reserven können Ankaufspreise dämpfen, auch wenn Nachfrage oder andere Ereignisse gegenläufig wirken.','Eine Entlastung hängt davon ab, ob der Bedarf wächst oder Liefermengen zurückgehen. Lagerkosten und Liquidität bleiben bei einer späteren Vermarktung zu berücksichtigen.'},
- costs={'Die Kalkulation der verarbeitenden Betriebe verändert sich.','Die Preise der benötigten Rohstoffe weichen von ihrem üblichen Niveau ab.','Veränderte Einkaufskosten können mit Verzögerung auf Endproduktpreise durchschlagen.','Die Weitergabe hängt auch vom Absatzmarkt ab. Rohstoffkosten allein sagen nichts über die Gewinnmarge eines Betriebs aus.'},
- denied={'Eine zuvor veröffentlichte Vorwarnung hat sich nicht bestätigt.','Die angekündigte zusätzliche Marktveränderung ist zum erwarteten Zeitpunkt ausgeblieben.','Aus der Vorwarnung entsteht deshalb kein zusätzlicher direkter Preiseffekt.','Die übrigen Entwicklungen auf dem Markt bleiben maßgeblich; eine neue Lageeinschätzung kann von der früheren Prognose abweichen.'},
- other={'Die Redaktion beobachtet eine Veränderung der Marktlage.','Zu dieser älteren Meldung stehen keine weiteren Einzelheiten zur Verfügung.','Eine eindeutige Preiswirkung lässt sich daraus nicht ableiten.','Weitere Marktberichte können die Entwicklung einordnen.'}}
+ unaccepted={T('Der regionale Handel nimmt weniger Ware ab, als die Erzeuger anbieten.'),T('Die Kaufbereitschaft und die freien Lagerplätze begrenzen die Abnahme.'),T('Nicht abgenommene Ware kann den Wettbewerb um Käufer erhöhen und Ankaufspreise belasten.'),T('Landwirte können Vorräte zurückhalten, sofern Platz und Haltbarkeit es erlauben. Die übrigen Marktfaktoren bleiben entscheidend.')},
+ restock={T('Der regionale Handel plant zusätzliche Einkäufe.'),T('Die Beschaffungsplanung sieht eine Aufstockung der Reserven vor.'),T('Zusätzliche Bestellungen können die Ankaufspreise stützen, sofern die Ware knapp bleibt.'),T('Ob die Vorräte tatsächlich wachsen, hängt von den gelieferten Mengen ab. Erwartungen sind keine Lieferzusagen.')},
+ destock={T('Der regionale Handel fährt seine Beschaffung zurück.'),T('Die vorhandenen Vorräte erlauben eine stärkere Versorgung aus eigenen Reserven.'),T('Weniger Bestellungen können die Ankaufspreise belasten.'),T('Künftige Ernten und Verbrauch entscheiden, wann die Händler wieder stärker einkaufen.')},
+ expired={T('Eine zeitlich begrenzte Marktstörung ist ausgelaufen.'),T('Die bisherige Einschränkung oder zusätzliche Nachfrage gilt ab diesem Monat nicht mehr. Die Folgen für Lager und Liefermengen können jedoch fortbestehen.'),T('Mit dem Ende der Störung entfällt ihr direkter Einfluss. Preise können sich erholen oder entspannen, je nach Art der Störung.'),T('Ob sich der Handel normalisiert, entscheidet die weitere Entwicklung von Angebot, Bedarf und Reserven. Ein Ende des Ereignisses ist keine Garantie für eine sofortige Preisänderung.')},
+ shortage={T('Die Versorgung des regionalen Handels ist angespannt. Abnehmer konnten zuletzt nicht ihren gesamten Bedarf decken.'),T('Die verfügbaren Lieferungen und Handelsreserven reichen nicht aus, um alle Bestellungen zu bedienen.'),T('Knappheit kann die Ankaufspreise stützen, solange der Bedarf nicht zurückgeht.'),T('Ob sich die Lage entspannt, hängt von neuen Lieferungen und dem Verbrauch ab. Betriebe können ihre verfügbaren Vorräte und die nächsten Erntetermine vergleichen.')},
+ cropEvent={T('Für die kommende Ernte zeichnen sich Ertragseinbußen ab.'),T('Der regionalen Landwirtschaft steht eine schwächere Erzeugung bevor; genaue Ursachen wie Wetter oder Krankheiten sind nicht näher bekannt.'),T('Ein geringeres Ernteaufkommen kann das Angebot verknappen. Bestehende Vorräte können den Preisdruck nach oben zunächst abfedern.'),T('Entscheidend ist, wie viel Ware bis zur Ernte verfügbar bleibt. Eine schwache Ernte kann noch Monate später auf die Versorgung wirken.')},
+ productionEvent={T('Das regionale Lieferangebot fällt vorübergehend geringer aus.'),T('Die Erzeugung ist eingeschränkt; wie einzelne Betriebe betroffen sind, ist nicht bekannt.'),T('Bei unverändertem Bedarf könnten Käufer höhere Preise akzeptieren.'),T('Mit einer Erholung der Erzeugung kann sich die Lage wieder entspannen. Entscheidend bleiben Liefermengen und Lagerreserven.')},
+ demandUp={T('Das Kaufinteresse auf dem regionalen Markt nimmt zu.'),T('Abnehmer benötigen mehr Ware als zuvor erwartet; die Gründe einzelner Käufer sind nicht bekannt.'),T('Zusätzliche Käufe können die Reserven abbauen und Ankaufspreise stützen.'),T('Bleibt die Nachfrage hoch, kann der Aufwärtsdruck anhalten. Größere Liefermengen oder ein Ende des Nachfrageimpulses können ihn abschwächen.')},
+ demandDown={T('Der regionale Handel muss sich auf weniger Bestellungen einstellen.'),T('Der Bedarf der Abnehmer ist gegenüber den bisherigen Erwartungen gesunken. Die Gründe einzelner Käufer sind nicht bekannt.'),T('Weniger Käufe können die Lager füllen und Verkaufspreise unter Druck setzen.'),T('Mit einer Rückkehr der Nachfrage kann sich der Markt wieder erholen. Bis dahin kommt es darauf an, ob Lieferanten ihr Angebot reduzieren oder Ware einlagern.')},
+ weakHarvest={T('Die Ernteaussichten bleiben verhalten.'),T('Die bislang erwarteten Erträge liegen unter dem üblichen Niveau.'),T('Ein schwächeres Ernteaufkommen kann die Preise stützen, wenn die Nachfrage stabil bleibt.'),T('Die endgültige Erntemenge steht noch nicht fest. Bis zur Ernte können vorhandene Vorräte den Markt abfedern.')},
+ pastHarvest={T('Die zuletzt ermittelte Ertragslage fällt unterdurchschnittlich aus.'),T('Der Ertrag lag unter dem üblichen Niveau.'),T('Geringere Erträge können die verfügbaren Mengen begrenzen.'),T('Wie lange sich dies auswirkt, hängt von den verbleibenden Vorräten und der nächsten Ernte ab.')},
+ acreage={T('Die regionale Landwirtschaft setzt stärker auf diese Kultur.'),T('Die geschätzte Anbaufläche liegt über ihrer Ausgangsgröße. Bei normalen Erträgen kann daraus mehr Ware entstehen.'),T('Ein wachsendes Angebot kann zur Ernte die Preise drücken, sofern der Bedarf nicht mitwächst.'),T('Bis zur Ernte bleiben die bestehenden Vorräte wichtig. Ob das größere Angebot tatsächlich auf den Markt gelangt, hängt auch von den Erträgen ab.')},
+ scarcity={T('Die Reserven im regionalen Handel sind geschrumpft.'),T('Die verfügbaren Lagerbestände liegen unter dem üblichen Niveau. Eine akute Versorgungslücke ist damit noch nicht belegt.'),T('Weitere Knappheit könnte den Preis stützen.'),T('Neue Lieferungen, nachlassende Nachfrage oder eine bevorstehende Ernte können die Lage entschärfen. Eine reine Bestandswarnung ist keine bestätigte Krise.')},
+ surplus={T('Der regionale Handel verfügt über überdurchschnittliche Reserven.'),T('Die Bestände liegen über dem üblichen Niveau. Die genaue Ursache des Lageraufbaus ist nicht immer bekannt.'),T('Hohe Reserven können Ankaufspreise dämpfen, auch wenn Nachfrage oder andere Ereignisse gegenläufig wirken.'),T('Eine Entlastung hängt davon ab, ob der Bedarf wächst oder Liefermengen zurückgehen. Lagerkosten und Liquidität bleiben bei einer späteren Vermarktung zu berücksichtigen.')},
+ costs={T('Die Kalkulation der verarbeitenden Betriebe verändert sich.'),T('Die Preise der benötigten Rohstoffe weichen von ihrem üblichen Niveau ab.'),T('Veränderte Einkaufskosten können mit Verzögerung auf Endproduktpreise durchschlagen.'),T('Die Weitergabe hängt auch vom Absatzmarkt ab. Rohstoffkosten allein sagen nichts über die Gewinnmarge eines Betriebs aus.')},
+ denied={T('Eine zuvor veröffentlichte Vorwarnung hat sich nicht bestätigt.'),T('Die angekündigte zusätzliche Marktveränderung ist zum erwarteten Zeitpunkt ausgeblieben.'),T('Aus der Vorwarnung entsteht deshalb kein zusätzlicher direkter Preiseffekt.'),T('Die übrigen Entwicklungen auf dem Markt bleiben maßgeblich; eine neue Lageeinschätzung kann von der früheren Prognose abweichen.')},
+ other={T('Die Redaktion beobachtet eine Veränderung der Marktlage.'),T('Zu dieser älteren Meldung stehen keine weiteren Einzelheiten zur Verfügung.'),T('Eine eindeutige Preiswirkung lässt sich daraus nicht ableiten.'),T('Weitere Marktberichte können die Entwicklung einordnen.')}}
 function D.article(n)
     local q=n.facts or {}; local t=D.topic(n.message); local v=editorial[t] or editorial.other; local rumor=n.kind=='rumor' and q.rumorProbability~=nil
     local why=v[2]; local impact=v[3]; local lead=v[1]; local outlook=v[4]
     local variant=E.hash(n.name..':'..t..':'..tostring(n.month or 0),9127)%3
-    if variant==1 then lead='Im Fokus der regionalen Marktbeobachtung steht derzeit '..D.title(n.name)..'. '..lead elseif variant==2 then lead='Für die weitere Vermarktung von '..D.title(n.name)..' zeichnet sich eine veränderte Lage ab. '..lead end
-    local function num(v,d,suffix) return E.valid(v) and D.num(v,d)..(suffix or '') or 'nicht aufgezeichnet' end
+    if variant==1 then lead=T('Im Fokus der regionalen Marktbeobachtung steht derzeit ')..D.title(n.name)..'. '..lead elseif variant==2 then lead=T('Für die weitere Vermarktung von ')..D.title(n.name)..T(' zeichnet sich eine veränderte Lage ab. ')..lead end
+    local function num(v,d,suffix) return E.valid(v) and D.num(v,d)..(suffix or '') or T('nicht aufgezeichnet') end
     if rumor then
-        lead='Branchenbeobachter halten eine Veränderung für möglich. Eine Bestätigung steht noch aus.'
-        why='Die Redaktion schätzt die Eintrittschance auf '..D.num(q.rumorProbability*100,0)..' %. Klärung erwartet: '..D.date(q.rumorDue+(q.liveTiming==1 and 0 or 1))..'.'
-        if n.track and n.track.latestProbability then why=why..' Neue Einschätzung ('..D.date(n.track.revisionMonth)..'): '..D.num(n.track.latestProbability*100,0)..' %.' end
-        if q.rumorSeverity then why=why..' Im Eintrittsfall wäre eine Veränderung von etwa '..D.num(q.rumorSeverity*100,0)..' % möglich.' end
-        impact='Sollte sich die Vorwarnung bestätigen, gilt: '..impact
-        outlook='Bis zur Klärung bleiben mehrere Entwicklungen möglich. Die Eintrittschance fließt in die Markterwartung ein; Erwartete Risiken können bereits die Lagerbestellungen beeinflussen; der eigentliche Produktionsausfall tritt erst bei Bestätigung ein.'
-    elseif n.kind=='rumor' then lead='Aus dem Handel kommen Hinweise auf eine mögliche Veränderung. Eine Bestätigung liegt nicht vor.'
-    elseif n.kind=='event' and q.rumorResult==1 and q.rumorCode==q.eventCode and (q.rumorResolved==n.month-1 or q.liveTiming==1 and q.rumorResolved==n.month) then lead='Die frühere Vorwarnung hat sich bestätigt. '..v[1] end
-    if t=='shortage' and q.unmet and q.desired and q.desired>0 then why=why..' Rund '..D.num(q.unmet/q.desired*100,1)..' % des Bedarfs blieben offen.'
-    elseif not rumor and (t=='demandUp' or t=='demandDown') and q.severity then why=why..' Der Bedarf liegt dadurch '..D.num(q.severity*100,1)..' % '..(t=='demandUp' and 'höher.' or 'niedriger.')
-    elseif not rumor and (t=='cropEvent' or t=='productionEvent') and q.severity then why=why..' Die Erzeugung liegt durch die Einschränkung bis zu '..D.num(q.severity*100,1)..' % niedriger.'
-    elseif t=='acreage' and q.area and q.areaFactor then why=why..' Geschätzt '..D.num(q.area,2)..' ha, '..D.num((q.areaFactor-1)*100,1)..' % über der Basisfläche.'
-    elseif (t=='weakHarvest' or t=='pastHarvest') and q.yield then why=why..' Der Ertrag liegt bei '..D.num(q.yield*100,1)..' % des Normalwerts.'
-    elseif t=='costs' and q.chain then impact=(q.chain>1 and 'Höhere Rohstoffkosten können den Endproduktpreis stützen.' or 'Niedrigere Rohstoffkosten können den Endproduktpreis dämpfen.'); if q.driverName and q.driverDelta then why=why..' Der stärkste aktuelle Kostentreiber war '..D.title(q.driverName)..'.' end
-    elseif (t=='scarcity' or t=='surplus') and q.stock then if q.tradeTarget and q.tradeTarget>0 and q.tradeStock then why=why..' Der Handelsbestand erreicht '..D.num(q.tradeStock/q.tradeTarget*100,0)..' % des Lagerziels.' else why=why..' Der Lagerindex beträgt '..D.num(q.stock*100,0)..' %.' end end
-    if t=='unaccepted' and q.tradeOffer and q.tradeSold then why=why..' Angeboten wurden '..D.num(q.tradeOffer)..' l, angenommen '..D.num(q.tradeSold)..' l. Damit blieben '..D.num(math.max(0,q.tradeOffer-q.tradeSold))..' l des Angebots ohne Abnahme.' end
-    if q.tradeStock and q.tradeBought and q.desired and (t=='shortage' or t=='scarcity' or t=='surplus') then why=why..' Im Berichtsmonat wurden '..D.num(q.tradeBought)..' von '..D.num(q.desired)..' l Bedarf gedeckt. Der Handelsbestand lag bei '..D.num(q.tradeStock)..' l.' end
+        lead=T('Branchenbeobachter halten eine Veränderung für möglich. Eine Bestätigung steht noch aus.')
+        why=T('Die Redaktion schätzt die Eintrittschance auf ')..D.num(q.rumorProbability*100,0)..T(' %. Klärung erwartet: ')..D.date(q.rumorDue+(q.liveTiming==1 and 0 or 1))..'.'
+        if n.track and n.track.latestProbability then why=why..T(' Neue Einschätzung (')..D.date(n.track.revisionMonth)..'): '..D.num(n.track.latestProbability*100,0)..' %.' end
+        if q.rumorSeverity then why=why..T(' Im Eintrittsfall wäre eine Veränderung von etwa ')..D.num(q.rumorSeverity*100,0)..T(' % möglich.') end
+        impact=T('Sollte sich die Vorwarnung bestätigen, gilt: ')..impact
+        outlook=T('Bis zur Klärung bleiben mehrere Entwicklungen möglich. Die Eintrittschance fließt in die Markterwartung ein; Erwartete Risiken können bereits die Lagerbestellungen beeinflussen; der eigentliche Produktionsausfall tritt erst bei Bestätigung ein.')
+    elseif n.kind=='rumor' then lead=T('Aus dem Handel kommen Hinweise auf eine mögliche Veränderung. Eine Bestätigung liegt nicht vor.')
+    elseif n.kind=='event' and q.rumorResult==1 and q.rumorCode==q.eventCode and (q.rumorResolved==n.month-1 or q.liveTiming==1 and q.rumorResolved==n.month) then lead=T('Die frühere Vorwarnung hat sich bestätigt. ')..v[1] end
+    if t=='shortage' and q.unmet and q.desired and q.desired>0 then why=why..T(' Rund ')..D.num(q.unmet/q.desired*100,1)..T(' % des Bedarfs blieben offen.')
+    elseif not rumor and (t=='demandUp' or t=='demandDown') and q.severity then why=why..T(' Der Bedarf liegt dadurch ')..D.num(q.severity*100,1)..' % '..(t=='demandUp' and T('höher.') or T('niedriger.'))
+    elseif not rumor and (t=='cropEvent' or t=='productionEvent') and q.severity then why=why..T(' Die Erzeugung liegt durch die Einschränkung bis zu ')..D.num(q.severity*100,1)..T(' % niedriger.')
+    elseif t=='acreage' and q.area and q.areaFactor then why=why..T(' Geschätzt ')..D.num(q.area,2)..' ha, '..D.num((q.areaFactor-1)*100,1)..T(' % über der Basisfläche.')
+    elseif (t=='weakHarvest' or t=='pastHarvest') and q.yield then why=why..T(' Der Ertrag liegt bei ')..D.num(q.yield*100,1)..T(' % des Normalwerts.')
+    elseif t=='costs' and q.chain then impact=(q.chain>1 and T('Höhere Rohstoffkosten können den Endproduktpreis stützen.') or T('Niedrigere Rohstoffkosten können den Endproduktpreis dämpfen.')); if q.driverName and q.driverDelta then why=why..T(' Der stärkste aktuelle Kostentreiber war ')..D.title(q.driverName)..'.' end
+    elseif (t=='scarcity' or t=='surplus') and q.stock then if q.tradeTarget and q.tradeTarget>0 and q.tradeStock then why=why..T(' Der Handelsbestand erreicht ')..D.num(q.tradeStock/q.tradeTarget*100,0)..T(' % des Lagerziels.') else why=why..T(' Der Lagerindex beträgt ')..D.num(q.stock*100,0)..' %.' end end
+    if t=='unaccepted' and q.tradeOffer and q.tradeSold then why=why..T(' Angeboten wurden ')..D.num(q.tradeOffer)..T(' l, angenommen ')..D.num(q.tradeSold)..T(' l. Damit blieben ')..D.num(math.max(0,q.tradeOffer-q.tradeSold))..T(' l des Angebots ohne Abnahme.') end
+    if q.tradeStock and q.tradeBought and q.desired and (t=='shortage' or t=='scarcity' or t=='surplus') then why=why..T(' Im Berichtsmonat wurden ')..D.num(q.tradeBought)..T(' von ')..D.num(q.desired)..T(' l Bedarf gedeckt. Der Handelsbestand lag bei ')..D.num(q.tradeStock)..' l.' end
     if (t=='restock' or t=='destock') and q.tradeTarget then
-        why=why..' Der Handel strebt '..D.num(q.tradeTarget)..' l an; am Monatsende waren '..D.num(q.tradeStock)..' l verfügbar.'; if q.tradePreviousTarget and q.tradePreviousTarget>0 and math.abs(q.tradeTarget/q.tradePreviousTarget-1)>.02 then why=why..' Gegenüber dem letzten Ziel entspricht das '..string.format('%+.1f %%',(q.tradeTarget/q.tradePreviousTarget-1)*100)..'.' end
-        if t=='restock' then why=why..' Zusätzlich zur laufenden Versorgung waren '..D.num(q.tradeRestockOrder)..' l zur Auffüllung eingeplant. Davon wurden '..D.num(q.tradeRestockFilled)..' l als Netto-Lagerzuwachs erreicht.'
-            if (q.tradeRisk or 0)>.05 then why=why..' Erwartete Versorgungsrisiken flossen in die Planung ein.' end
-        else why=why..' Geplant war eine Reduzierung der Einkäufe um '..D.num(q.tradeRelease)..' l gegenüber dem laufenden Bedarf.' end
+        why=why..T(' Der Handel strebt ')..D.num(q.tradeTarget)..T(' l an; am Monatsende waren ')..D.num(q.tradeStock)..T(' l verfügbar.'); if q.tradePreviousTarget and q.tradePreviousTarget>0 and math.abs(q.tradeTarget/q.tradePreviousTarget-1)>.02 then why=why..T(' Gegenüber dem letzten Ziel entspricht das ')..string.format('%+.1f %%',(q.tradeTarget/q.tradePreviousTarget-1)*100)..'.' end
+        if t=='restock' then why=why..T(' Zusätzlich zur laufenden Versorgung waren ')..D.num(q.tradeRestockOrder)..T(' l zur Auffüllung eingeplant. Davon wurden ')..D.num(q.tradeRestockFilled)..T(' l als Netto-Lagerzuwachs erreicht.')
+            if (q.tradeRisk or 0)>.05 then why=why..T(' Erwartete Versorgungsrisiken flossen in die Planung ein.') end
+        else why=why..T(' Geplant war eine Reduzierung der Einkäufe um ')..D.num(q.tradeRelease)..T(' l gegenüber dem laufenden Bedarf.') end
     end
     local facts={}
-    if t=='expired' and q.eventCode then facts[#facts+1]={'Ausgelaufene Störung',W.eventLabel(q.eventCode,true)}; if q.untilMonth then facts[#facts+1]={'Ende',D.date(q.untilMonth)} end end
-    if rumor then facts[#facts+1]={'Eintrittschance',num(q.rumorProbability*100,0,' %')}; facts[#facts+1]={'Erwartete Klärung',D.date(q.rumorDue+(q.liveTiming==1 and 0 or 1))}
-    elseif q.unmet and q.desired and t=='shortage' then facts[#facts+1]={'Ungedeckter Bedarf',num(q.unmet,0,' l')..' / '..num(q.desired,0,' l')}
-    elseif q.severity and n.kind=='event' then facts[#facts+1]={'Stärke der Veränderung',num(q.severity*100,1,' %')}; if q.untilMonth then facts[#facts+1]={'Voraussichtliches Ende',D.date(q.untilMonth)} end
-    elseif q.area and t=='acreage' then facts[#facts+1]={'Geschätzte Anbaufläche',num(q.area,2,' ha')}
-    elseif q.yield and (t=='weakHarvest' or t=='pastHarvest') then facts[#facts+1]={'Ertragsniveau',num(q.yield*100,1,' %')}
-    elseif q.chain and t=='costs' then facts[#facts+1]={'Kostenwirkung',num((q.chain-1)*100,1,' %')} end
-    if q.tradeStock then facts[#facts+1]={'Handelslager bei Meldung',num(q.tradeStock,0,' l')}; if q.tradeCoverage then facts[#facts+1]={'Handelsvorrat',num(q.tradeCoverage,1,' Monate')} end
-    elseif q.stock then facts[#facts+1]={'Lagerbestand relativ',num(q.stock*100,0,' %')} end
-    if q.tradeTarget and (t=='restock' or t=='destock') then facts[#facts+1]={'Ziellager',num(q.tradeTarget,0,' l')}; facts[#facts+1]={'Zusatzbestellung / Lagerzuwachs',num(q.tradeRestockOrder,0,' l')..' / '..num(q.tradeRestockFilled,0,' l')} end
-    if #facts==0 then facts[1]={'Historische Messwerte','Nicht gespeichert (ältere Meldung)'} end
+    if t=='expired' and q.eventCode then facts[#facts+1]={T('Ausgelaufene Störung'),W.eventLabel(q.eventCode,Locale.isGerman())}; if q.untilMonth then facts[#facts+1]={T('Ende'),D.date(q.untilMonth)} end end
+    if rumor then facts[#facts+1]={T('Eintrittschance'),num(q.rumorProbability*100,0,' %')}; facts[#facts+1]={T('Erwartete Klärung'),D.date(q.rumorDue+(q.liveTiming==1 and 0 or 1))}
+    elseif q.unmet and q.desired and t=='shortage' then facts[#facts+1]={T('Ungedeckter Bedarf'),num(q.unmet,0,' l')..' / '..num(q.desired,0,' l')}
+    elseif q.severity and n.kind=='event' then facts[#facts+1]={T('Stärke der Veränderung'),num(q.severity*100,1,' %')}; if q.untilMonth then facts[#facts+1]={T('Voraussichtliches Ende'),D.date(q.untilMonth)} end
+    elseif q.area and t=='acreage' then facts[#facts+1]={T('Geschätzte Anbaufläche'),num(q.area,2,' ha')}
+    elseif q.yield and (t=='weakHarvest' or t=='pastHarvest') then facts[#facts+1]={T('Ertragsniveau'),num(q.yield*100,1,' %')}
+    elseif q.chain and t=='costs' then facts[#facts+1]={T('Kostenwirkung'),num((q.chain-1)*100,1,' %')} end
+    if q.tradeStock then facts[#facts+1]={T('Handelslager bei Meldung'),num(q.tradeStock,0,' l')}; if q.tradeCoverage then facts[#facts+1]={T('Handelsvorrat'),num(q.tradeCoverage,1,T(' Monate'))} end
+    elseif q.stock then facts[#facts+1]={T('Lagerbestand relativ'),num(q.stock*100,0,' %')} end
+    if q.tradeTarget and (t=='restock' or t=='destock') then facts[#facts+1]={T('Ziellager'),num(q.tradeTarget,0,' l')}; facts[#facts+1]={T('Zusatzbestellung / Lagerzuwachs'),num(q.tradeRestockOrder,0,' l')..' / '..num(q.tradeRestockFilled,0,' l')} end
+    if #facts==0 then facts[1]={T('Historische Messwerte'),T('Nicht gespeichert (ältere Meldung)')} end
     local source=outlets[E.hash(n.name..':'..t..':'..tostring(n.month or 0),3181)%#outlets+1]
     return {title=D.headline(n),source=source,lead=lead,why=why,impact=impact,outlook=outlook,facts=facts}
 end
 -- Today's decision support, separate from the archived editorial snapshot.
 -- The coverage median and price median need not describe the same scenario.
 function D.analysisOutlook(s,name,f,p)
-    if not s.goods[name] or not f or #f==0 or not E.valid(p) or p<=0 then return 'Für eine Verkaufsplanung fehlt eine aktuelle Preisprognose.' end
+    if not s.goods[name] or not f or #f==0 or not E.valid(p) or p<=0 then return T('Für eine Verkaufsplanung fehlt eine aktuelle Preisprognose.') end
     local z=f[#f]; local delta=(z.price/p-1)*100; local coverage=W.coverage(s,name)
     local horizon=#f; local parts={}
     local g=s.goods[name]
     if g.ledgerActive==1 and W.ledgerApplies(s,name) and g.ledgerMonth==s.month-1 then
-        parts[#parts+1]='Im letzten Monat wurden '..D.num(g.virtualBought)..' von '..D.num(g.lastDesired)..' l Bedarf gedeckt; im Handelslager verbleiben '..D.num(g.tradeStock)..' l.'
-        local direct=(g.directConsumerUsed or 0)+(g.directIndustryUsed or 0);if direct>0 then parts[#parts+1]='Direktlieferungen deckten '..D.num(direct)..' l Bedarf außerhalb des Handelslagers.' end;local gap=math.max(0,g.lastDesired-g.virtualSold-g.tradePlayer-(g.directConsumerUsed or 0)-(g.directIndustryUsed or 0)); local drawn=math.min(gap,math.max(0,g.virtualBought-g.virtualSold-g.tradePlayer-(g.directConsumerUsed or 0)-(g.directIndustryUsed or 0))); if drawn>0 then parts[#parts+1]='Aus den Reserven wurden '..D.num(drawn)..' l zur Bedarfsdeckung entnommen.' end; if g.virtualUnmet>0 then parts[#parts+1]='Der ungedeckte Bedarf stützt den Preis.' end
+        parts[#parts+1]=T('Im letzten Monat wurden ')..D.num(g.virtualBought)..T(' von ')..D.num(g.lastDesired)..T(' l Bedarf gedeckt; im Handelslager verbleiben ')..D.num(g.tradeStock)..' l.'
+        local direct=(g.directConsumerUsed or 0)+(g.directIndustryUsed or 0);if direct>0 then parts[#parts+1]=T('Direktlieferungen deckten ')..D.num(direct)..T(' l Bedarf außerhalb des Handelslagers.') end;local gap=math.max(0,g.lastDesired-g.virtualSold-g.tradePlayer-(g.directConsumerUsed or 0)-(g.directIndustryUsed or 0)); local drawn=math.min(gap,math.max(0,g.virtualBought-g.virtualSold-g.tradePlayer-(g.directConsumerUsed or 0)-(g.directIndustryUsed or 0))); if drawn>0 then parts[#parts+1]=T('Aus den Reserven wurden ')..D.num(drawn)..T(' l zur Bedarfsdeckung entnommen.') end; if g.virtualUnmet>0 then parts[#parts+1]=T('Der ungedeckte Bedarf stützt den Preis.') end
     end
     if E.valid(coverage) and E.valid(z.coverage) and math.abs(z.coverage-coverage)>=.5 then
-        parts[#parts+1]='Die geschätzte Vorratsreichweite '..(z.coverage<coverage and 'sinkt' or 'steigt')..' in der mittleren Vorratsvariante von '..D.num(coverage,1)..' auf '..D.num(z.coverage,1)..' Monate.'
+        parts[#parts+1]=T('Die geschätzte Vorratsreichweite ')..(z.coverage<coverage and T('sinkt') or T('steigt'))..T(' in der mittleren Vorratsvariante von ')..D.num(coverage,1)..T(' auf ')..D.num(z.coverage,1)..T(' Monate.')
     elseif s.balanceEnabled and z.pressure and math.abs(z.pressure-E.pressure(s.goods[name]))>.025 then
-        parts[#parts+1]='Die erwartete Angebots- und Lagerlage wirkt '..(z.pressure>E.pressure(s.goods[name]) and 'preisstützend.' or 'preisdämpfend.')
+        parts[#parts+1]=T('Die erwartete Angebots- und Lagerlage wirkt ')..(z.pressure>E.pressure(s.goods[name]) and T('preisstützend.') or T('preisdämpfend.'))
     end
-    parts[#parts+1]='Der mittlere Preisausblick in '..horizon..' Monaten liegt bei '..D.num(z.price)..' € ('..string.format('%+.1f %%',delta)..').'
+    parts[#parts+1]=T('Der mittlere Preisausblick in ')..horizon..T(' Monaten liegt bei ')..D.num(z.price)..' € ('..string.format('%+.1f %%',delta)..').'
     local harvest=W.harvestDistance(s,name)
-    if harvest and harvest<=horizon then parts[#parts+1]=harvest==0 and 'Das Erntefenster ist bereits geöffnet.' or 'Eine Ernte wird innerhalb des Ausblicks erwartet.' end
-    if delta>3 then parts[#parts+1]='Wer verkaufsfähige Vorräte hat, kann eine spätere Vermarktung prüfen; Lagerkosten und Preisrisiken bleiben.'
-    elseif delta< -3 then parts[#parts+1]='Wer verkaufsfähige Vorräte hat, kann frühere Teilverkäufe prüfen; eine spätere Erholung bleibt möglich.'
-    else parts[#parts+1]='Der mittlere Ausblick liefert derzeit kein starkes Verkaufssignal.' end
+    if harvest and harvest<=horizon then parts[#parts+1]=harvest==0 and T('Das Erntefenster ist bereits geöffnet.') or T('Eine Ernte wird innerhalb des Ausblicks erwartet.') end
+    if delta>3 then parts[#parts+1]=T('Wer verkaufsfähige Vorräte hat, kann eine spätere Vermarktung prüfen; Lagerkosten und Preisrisiken bleiben.')
+    elseif delta< -3 then parts[#parts+1]=T('Wer verkaufsfähige Vorräte hat, kann frühere Teilverkäufe prüfen; eine spätere Erholung bleibt möglich.')
+    else parts[#parts+1]=T('Der mittlere Ausblick liefert derzeit kein starkes Verkaufssignal.') end
     return table.concat(parts,' ')
 end
 -- Explain opposing movements using the components of the median-ranked
 -- price scenario for the chosen horizon (not a single predicted path).
 function D.forecastExplanation(s,name,f,p)
-    local g=s.goods[name]; if not g or not f or not p or p<=0 then return 'Für diesen Markt liegt kein Ausblick vor.' end
+    local g=s.goods[name]; if not g or not f or not p or p<=0 then return T('Für diesen Markt liegt kein Ausblick vor.') end
     local z=f[#f]; local parts={}; local delta=(z.price/p-1)*100
-    local events=W.activeEvents(s,g,s.month); for _,ev in ipairs(events) do if ev.untilMonth<=s.month+6 then parts[#parts+1]='Der Einfluss einer aktuellen Marktstörung dürfte innerhalb des Ausblicks enden.'; break end end
-    if #events>1 then parts[#parts+1]='Mehrere bestätigte Einflüsse wirken gleichzeitig.' end
-    if g.rumorCode>0 and g.rumorResult==0 and s.eventsEnabled and s.worldEnabled and s.virtualEnabled and s.balanceEnabled then parts[#parts+1]='Die Vorwarnung geht mit '..D.num(g.rumorProbability*100,0)..' % Eintrittschance in die Szenarien ein.' end
+    local events=W.activeEvents(s,g,s.month); for _,ev in ipairs(events) do if ev.untilMonth<=s.month+6 then parts[#parts+1]=T('Der Einfluss einer aktuellen Marktstörung dürfte innerhalb des Ausblicks enden.'); break end end
+    if #events>1 then parts[#parts+1]=T('Mehrere bestätigte Einflüsse wirken gleichzeitig.') end
+    if g.rumorCode>0 and g.rumorResult==0 and s.eventsEnabled and s.worldEnabled and s.virtualEnabled and s.balanceEnabled then parts[#parts+1]=T('Die Vorwarnung geht mit ')..D.num(g.rumorProbability*100,0)..T(' % Eintrittschance in die Szenarien ein.') end
     local coverage=W.coverage(s,name)
-    if E.valid(coverage) and E.valid(z.coverage) and math.abs(z.coverage-coverage)>=.5 then parts[#parts+1]='Die mittlere Vorratsreichweite verändert sich von '..D.num(coverage,1)..' auf '..D.num(z.coverage,1)..' Monate.' end
+    if E.valid(coverage) and E.valid(z.coverage) and math.abs(z.coverage-coverage)>=.5 then parts[#parts+1]=T('Die mittlere Vorratsreichweite verändert sich von ')..D.num(coverage,1)..T(' auf ')..D.num(z.coverage,1)..T(' Monate.') end
     local before=s.balanceEnabled and E.pressure(g) or 1
-    if z.pressure and math.abs(z.pressure-before)>.025 then parts[#parts+1]=(z.pressure>before and 'Die erwartete Angebots- und Lagerlage stützt den Preis' or 'Die erwartete Angebots- und Lagerlage dämpft den Preis')..' ('..string.format('%+.1f %%',100*(z.pressure/before-1))..').' end
-    if z.base and math.abs(z.base-g.factor)>.035 then parts[#parts+1]=(z.base>g.factor and 'Die allgemeine Preisentwicklung wirkt stützend' or 'Die allgemeine Preisentwicklung wirkt dämpfend')..' ('..string.format('%+.1f %%',100*(z.base/g.factor-1))..').' end
+    if z.pressure and math.abs(z.pressure-before)>.025 then parts[#parts+1]=(z.pressure>before and T('Die erwartete Angebots- und Lagerlage stützt den Preis') or T('Die erwartete Angebots- und Lagerlage dämpft den Preis'))..' ('..string.format('%+.1f %%',100*(z.pressure/before-1))..').' end
+    if z.base and math.abs(z.base-g.factor)>.035 then parts[#parts+1]=(z.base>g.factor and T('Die allgemeine Preisentwicklung wirkt stützend') or T('Die allgemeine Preisentwicklung wirkt dämpfend'))..' ('..string.format('%+.1f %%',100*(z.base/g.factor-1))..').' end
     local chain=s.chainsEnabled and g.chainCost or 1
-    if z.chain and math.abs(z.chain-chain)>.02 then parts[#parts+1]=(z.chain>chain and 'Auch die Rohstoffkosten wirken stützend' or 'Auch die Rohstoffkosten wirken dämpfend')..' ('..string.format('%+.1f %%',100*(z.chain/chain-1))..').' end
-    if #parts==0 then parts[1]='Mehrere gegenläufige Einflüsse bleiben möglich.' end
-    return table.concat(parts,' ')..' Zusammen ergibt sich in der mittleren Preisvariante: '..(delta>3 and 'steigende' or delta< -3 and 'fallende' or 'weitgehend stabile')..' Preiserwartung.'
+    if z.chain and math.abs(z.chain-chain)>.02 then parts[#parts+1]=(z.chain>chain and T('Auch die Rohstoffkosten wirken stützend') or T('Auch die Rohstoffkosten wirken dämpfend'))..' ('..string.format('%+.1f %%',100*(z.chain/chain-1))..').' end
+    if #parts==0 then parts[1]=T('Mehrere gegenläufige Einflüsse bleiben möglich.') end
+    return table.concat(parts,' ')..T(' Zusammen ergibt sich in der mittleren Preisvariante: ')..(delta>3 and T('steigende') or delta< -3 and T('fallende') or T('weitgehend stabile'))..T(' Preiserwartung.')
 end
 -- Measured price movers only: no synthetic history and no gaps bridged.
 function D.leaders(s)
@@ -445,13 +447,13 @@ function D.selftest()
     E.record(g,9,800); E.record(g,10,1000); E.record(flour,9,1000); E.record(flour,10,950)
     local a=D.new(); D.capture(s,a); local n; for _,v in ipairs(a.news) do if v.name=='WHEAT' then n=v end end
     assert(n and n.kind=='event' and n.facts.severity==.25 and n.facts.unmet==500)
-    local article=D.article(n); assert(article.title:find('Nachfrage',1,true) and #article.why>30 and #article.impact>30)
+    local article=D.article(n); assert((D.topic(n.message)=='demandUp' or D.topic(n.message)=='demandDown') and #article.why>30 and #article.impact>30)
     g.eventSeverity=.1; assert(n.facts.severity==.25); D.capture(s,a); assert(#a.areas==1)
     local leaders=D.leaders(s); assert(#leaders==2 and leaders[1].name=='WHEAT' and leaders[2].name=='FLOUR')
     local read={kind='analysis',name='WHEAT',message='Analyse: Ueberangebot moeglich',month=s.month}; a.news[#a.news+1]=read; assert(D.newsVisible(s,read,'all')); D.markRead(read); assert(not D.newsVisible(s,read,'all') and D.newsVisible(s,read,'history')); for _,entry in ipairs(D.currentNews(s,a)) do assert(entry~=read) end
     g.factor=1.2; local drivers=D.drivers(s,'FLOUR'); local hasWheat=false; for _,v in ipairs(drivers) do if v.name=='WHEAT' then assert(v.delta and v.delta>0); hasWheat=true end end; assert(hasWheat)
     local downstream=D.downstream(s,'WHEAT'); assert(#downstream>0)
-    local old=D.article({name='WHEAT',kind='analysis',message='Analyse: Rohstoffkosten veraendert'}); assert(old.facts[1][2]:find('Nicht gespeichert',1,true))
+    local old=D.article({name='WHEAT',kind='analysis',message='Analyse: Rohstoffkosten veraendert'}); assert(old.facts[1][2]==T('Nicht gespeichert (ältere Meldung)'))
     return 'publication facts, event priority, price movers, cost drivers, legacy news'
 end
 
