@@ -6,6 +6,8 @@ Living Economy adds a simulated agricultural economy to Farming Simulator 25. Ra
 
 [Deutsch](README.de.md) · [Changelog](CHANGELOG.md) · Development and testing: see `docs/DEVELOPMENT.md` in the source package
 
+
+
 > This is the first public alpha, not a fully validated stable release. This build targets FS25 1.26.0.0 (modDesc 117, released 8 December 2026). Earlier development builds were tested on FS25 1.25.1.0 on Illschwang. Native testing on 1.26.0.0 and broader map/mod compatibility checks are still required. The mod supports German and English; it follows the game language at startup (other languages use English). Multiplayer is deliberately disabled.
 
 ## What it adds
@@ -21,6 +23,8 @@ Living Economy adds a simulated agricultural economy to Farming Simulator 25. Ra
 | Market overview | Prices, news, agricultural activity, industries, stock flows, contracts and forecasts are available through the Agricultural Market menu. |
 
 The virtual economy is a model: it does not spawn autonomous tractors or physically alter real fields, animals or player-owned production recipes. Stock flows are modelled for supported commodities; other eligible commodities may use a price index instead.
+<img width="2175" height="1153" alt="image" src="https://github.com/user-attachments/assets/abfbc430-69cc-4e14-a471-7e64d21a7fc7" />
+<img width="2206" height="1136" alt="image" src="https://github.com/user-attachments/assets/c45b43ec-c841-41ed-837c-ea83fcf6d044" />
 
 ## Install
 
