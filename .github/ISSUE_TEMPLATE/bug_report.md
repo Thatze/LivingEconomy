@@ -22,4 +22,4 @@ assignees: ''
 
 **Actual behaviour:**
 
-**Attachments:** relevant log excerpt, diagnostic report from Agrarmarkt settings, screenshots (remove private data first).
+**Attachments:** relevant log excerpt, diagnostic report from Agricultural Market settings, screenshots (remove private data first).

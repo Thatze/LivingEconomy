@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.5.6.3 — Language and menu polish (2026-12-16)
+
+- Complete the English instructions using the actual in-game captions; localise remaining player-facing settings responses and console messages.
+- Localised fallback commodity names and virtual production buyer labels; preserve real map names and internal identifiers.
+- Place Agricultural Market after Prices (fallback before Settings/Help); Contracts before Settings within our menu.
+- No economy, balancing, or save schema changes. Native engine confirmation pending.
+
+## v0.5.6.2 — FS25 1.26 compatibility update (2026-12-16)
+
+- Target FS25 1.26.0.0 (modDesc 117). The official patch notes list no changes to the relevant market/contract scripting APIs; native game verification remains outstanding.
+- Extended mock integration regression coverage for sparse fill type IDs up to 1023, name-based save/reload, native mission priority and settlement.
+- Update both languages of the public documentation. No economy, localisation, contract rules, or save schema changes.
+
 ## v0.5.6.1 — Bilingual public alpha (2026-12-16)
 
 - German and English localisation in one mod, selected from the FS25 game language at startup. English fallback for other configured languages.

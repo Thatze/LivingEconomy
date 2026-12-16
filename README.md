@@ -1,12 +1,12 @@
 # Living Economy for Farming Simulator 25
 
-**First public alpha · v0.5.6.1 · PC singleplayer · GPL-3.0**
+**First public alpha · v0.5.6.3 · PC singleplayer · GPL-3.0**
 
 Living Economy adds a simulated agricultural economy to Farming Simulator 25. Rather than simply changing prices at random, it models regional agriculture, supply, industrial demand, final consumers, inventory and seasonal production. Sell now, store your harvest, plan a new crop or agree to a fixed-price delivery: your decisions interact with a changing market.
 
 [Deutsch](README.de.md) · [Changelog](CHANGELOG.md) · Development and testing: see `docs/DEVELOPMENT.md` in the source package
 
-> This is the first public alpha, not a fully validated stable release. It was developed for FS25 version 1.25.1.0 (modDesc 116) and tested during development on Illschwang. Other maps, game versions and mod combinations need community testing. The mod supports German and English; it follows the game language at startup (other languages use English). Multiplayer is deliberately disabled.
+> This is the first public alpha, not a fully validated stable release. This build targets FS25 1.26.0.0 (modDesc 117, released 8 December 2026). Earlier development builds were tested on FS25 1.25.1.0 on Illschwang. Native testing on 1.26.0.0 and broader map/mod compatibility checks are still required. The mod supports German and English; it follows the game language at startup (other languages use English). Multiplayer is deliberately disabled.
 
 ## What it adds
 
@@ -18,7 +18,7 @@ Living Economy adds a simulated agricultural economy to Farming Simulator 25. Ra
 | News, rumours and market forecasts | Anticipated poor harvests or rising industry demand can appear in news and influence the market. Forecasts include a range of possible outcomes rather than guaranteed prices. |
 | Delivery contracts and wholesale orders | A mill may offer a guaranteed price for next year's oat harvest. The market may pay more or less when the delivery window arrives. Short-term purchases, private orders, emergency orders and recurring contracts create other opportunities. |
 | Map and multifruit integration | Supported additional tradeable crops and native production recipes are discovered automatically where the map provides suitable metadata. Real selling stations act as contract delivery points. |
-| Market overview | Prices, news, agricultural activity, industries, stock flows, contracts and forecasts are available through the Agrarmarkt menu. |
+| Market overview | Prices, news, agricultural activity, industries, stock flows, contracts and forecasts are available through the Agricultural Market menu. |
 
 The virtual economy is a model: it does not spawn autonomous tractors or physically alter real fields, animals or player-owned production recipes. Stock flows are modelled for supported commodities; other eligible commodities may use a price index instead.
 
@@ -28,13 +28,13 @@ The virtual economy is a model: it does not spawn autonomous tractors or physica
 2. Download the release asset `FS25_LivingEconomy.zip`. Do not unzip or rename it.
 3. Put it in `Documents/My Games/FarmingSimulator2025/mods`.
 4. Enable Living Economy in the savegame's mod selection. Remove duplicate Living Economy ZIPs and disable any old Living Economy DevProbe.
-5. Load your game and open **Agrarmarkt** in the game menu. The economy activates automatically on first use; no console command or additional settings activation is required.
+5. Load your game and open **Agricultural Market** in the game menu, directly after Prices (or before Settings if Prices is unavailable). Contracts precedes Settings in the Agricultural Market. The economy activates automatically on first use; no console command or additional settings activation is required.
 
 When updating, existing Living Economy settings, market history and accepted contracts are preserved. An economy deliberately disabled in an older save stays disabled. Supported additional commodities may first appear after the next in-game month change. Do not downgrade without restoring the pre-update savegame backup.
 
 ## Language
 
-Use the same ZIP for both languages. Select German or English in FS25 and restart the game before loading the mod. German is displayed when the game language is German; English is used for other configured languages. The market menus, news editorials, contract labels, virtual buyer descriptions, diagnostics action messages and number/date formats are localised. Map-supplied selling-station names and commodity names come from FS25 or the map; internal identifiers remain unchanged. When changing a game's language on an existing save, back it up and verify open contract destinations, because some maps may localise station names.
+Use the same ZIP for both languages. Select German or English in FS25 and restart the game before loading the mod. German is displayed when the game language is German; English is used for other configured languages. All mod-owned player-facing menus, news articles, contracts, virtual buyer descriptions, settings feedback, console command responses, and date/number displays use the game language. Technical log identifiers and file names are unchanged. Map-supplied selling-station names and commodity names come from FS25 or the map; internal identifiers remain unchanged. When changing a game's language on an existing save, back it up and verify open contract destinations, because some maps may localise station names.
 
 ## Delivery contracts
 
@@ -52,11 +52,11 @@ The percentage refers to the effective price at the designated station when the 
 
 To deliver:
 
-1. Select an offer under **Verträge**, check the amount, fixed price, delivery window and destination, then accept it.
-2. Use the map marker to locate the real selling station. With **Automatik: An**, unload the correct commodity normally during the allowed delivery window.
+1. Select an offer under **Contracts**, check the amount, fixed price, delivery window and destination, then accept it.
+2. Use the map marker to locate the real selling station. With **Auto allocation: On**, unload the correct commodity normally during the allowed delivery window.
 3. The matching farm, commodity and station determine which contract receives the delivery; among matching orders the earliest deadline or a manually selected priority is used. Native delivery missions are conservatively prioritised.
-4. Goods assigned to the contract are paid at settlement, rather than immediately at the market rate. Any unrestricted surplus is sold normally. After delivering the quantity, open **Meine Verträge** and settle the contract (**Vertrag abrechnen**).
-5. Switch to **Freier Verkauf** for unrestricted sales. Recurring deliveries are limited to the cumulative amount currently due; default or cancellation can generate a penalty.
+4. Goods assigned to the contract are paid at settlement, rather than immediately at the market rate. Any unrestricted surplus is sold normally. After delivering the quantity, open **My contracts** and settle the contract (**Settle contract**).
+5. Switch to **Free sales** for unrestricted sales. Recurring deliveries are limited to the cumulative amount currently due; default or cancellation can generate a penalty.
 
 Virtual buyers are separate from physical delivery locations. Trading orders enter the modelled trading stock. Private and industrial direct deliveries use separate virtual stock pools to satisfy existing final-consumer or production demand, rather than also counting as a trading-stock sale. This avoids counting the same goods twice.
 
@@ -65,7 +65,8 @@ Urgent orders require an actual supply gap. They are capped by the remaining sho
 ## Compatibility and known limitations
 
 - PC singleplayer only. Multiplayer is disabled in the mod descriptor and guarded at runtime; **do not use this build in multiplayer or on dedicated servers**.
-- Tested during development on FS25 1.25.1.0; Illschwang is an example, not a general compatibility guarantee.
+- Requires FS25 1.26.0.0 or a newer game version accepting modDesc 117. The previously tested 1.25.1.0 build is no longer the target. Native verification of this build on 1.26.0.0 is still outstanding. Older development tests on Illschwang are not a general compatibility guarantee.
+- Automated adapter tests cover sparse fill type indices up to 1023; this is not a guarantee of compatibility with every multifruit map.
 - Additional crops and recipe chains rely on supported native metadata. Some special conversion systems and modded selling routes are not fully supported.
 - Recognised silo/production stocks exclude some loose bales, pallets, vehicle loads and custom storage. Yield and stock estimates are approximate, not measured output guarantees.
 - Contract delivery and payout edge cases (especially bales, pallets, native missions and other contract mods), map-specific calibration and long-term balancing need more real game testing.
@@ -75,7 +76,7 @@ Urgent orders require an actual supply gap. They are capped by the remaining sho
 
 I am looking for gameplay feedback, bug reports and balancing suggestions, especially for different maps and multifruit setups. **I am explicitly interested in multiplayer feedback**: how your farms share the market, contracts, ownership and money, and what you expect from dedicated-server support. Please report multiplayer requirements or compatibility observations, not live multiplayer tests with this unsupported build.
 
-When reporting a problem, include the mod and FS25 versions, map, relevant mods, steps to reproduce, expected/actual behaviour and screenshots if useful. In the Agrarmarkt settings, use the diagnostic export (or console command `leMarketExport`) to create `LivingEconomy_Testbericht.xml` in your FS25 profile folder. Include relevant `log.txt` entries for game/Lua errors. Review diagnostic files for private information before publishing them.
+When reporting a problem, include the mod and FS25 versions, map, relevant mods, steps to reproduce, expected/actual behaviour and screenshots if useful. In the Agricultural Market settings, use the diagnostic export (or console command `leMarketExport`) to create `LivingEconomy_Testbericht.xml` in your FS25 profile folder. Include relevant `log.txt` entries for game/Lua errors. Review diagnostic files for private information before publishing them.
 
 ## Roadmap
 

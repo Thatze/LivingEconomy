@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 LUA_BIN="${LUA_BIN:-texlua}"
+python3 tools/check_locale.py
 out="test-output"
 mkdir -p "$out"
 printf 'for _,p in ipairs(arg) do assert(loadfile(p),p) end\nprint("Syntax OK")\n' > "$out/syntax.lua"

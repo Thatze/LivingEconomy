@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
-<modDesc descVersion="116">
- <author>Living Economy</author><version>0.5.6.1</version>
+<modDesc descVersion="117">
+ <author>Living Economy</author><version>0.5.6.3</version>
  <title><en>Living Economy</en><de>Living Economy</de></title>
  <description><en>Living Economy - Public Alpha. Dynamic agricultural markets, virtual supply chains, market forecasts and delivery contracts. PC singleplayer.</en><de>Living Economy - Public Alpha. Dynamische Agrarmaerkte, virtuelle Warenstroeme, Marktprognosen und Liefervertraege. PC-Einzelspieler.</de></description>
  <iconFilename>icon.dds</iconFilename><multiplayer supported="false" />

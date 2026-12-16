@@ -7,7 +7,7 @@ local T=Locale.t
 LEAgrarMarketUI={}
 local U,D,E,W,C=LEAgrarMarketUI,LEMarketUIData,LEMarketEngine,LEWorldMarket,LEMarketChart
 local L=LELiveMarket
-local tabs={T('Übersicht'),T('Warenmärkte'),T('Nachrichten'),T('Landwirtschaft'),T('Industrie'),T('Einstellungen'),T('Verträge')}
+local tabs={T('Übersicht'),T('Warenmärkte'),T('Nachrichten'),T('Landwirtschaft'),T('Industrie'),T('Verträge'),T('Einstellungen')}
 -- Palette is specified in display (sRGB) colors, matching the native price page.
 -- GIANTS renders solid primitive colors in linear space (observed screenshot).
 local colors={bg={34/255,34/255,34/255,1},panel={43/255,43/255,43/255,1},row={59/255,59/255,59/255,1},line={.39,.39,.39,1},white={.94,.94,.92,1},muted={.72,.72,.70,1},green={.68,.82,.29,1},lime={130/255,171/255,13/255,1},amber={.91,.73,.43,1},red={.93,.48,.45,1},blue={.65,.76,.87,1},black={.07,.08,.03,1}}
@@ -615,7 +615,7 @@ local contractStatusLabels={all=T('Alle Status'),active=T('Offen'),completed=T('
 local contractKindLabels={procurement=T('Beschaffung'),private=T('Privat/Gewerbe'),recurring=T('Ratenvertrag'),harvest=T('Erntevorkontrakt'),processing=T('Verarbeitung'),stock=T('Lagerauftrag'),emergency=T('Eilauftrag'),flex=T('Flexibel'),legacy=T('Altvertrag'),long=T('6 Monate'),annual=T('12 Monate')}
 local sizeLabels={small=T('Klein'),medium=T('Mittel'),large=T('Groß'),farm=T('Hofgröße'),growth=T('Wachstum')}
 local function contractLabel(C,c)
-    local label=contractKindLabels[C.kind(c)] or C.kind(c)
+    local label=contractKindLabels[C.kind(c)] or T('Liefervertrag')
     if C.kind(c)=='emergency' then return label end
     if c.yieldTier and not c.offerId then return T('Ernte · ')..(sizeLabels[c.size] or '')..' / '..(c.yieldTier=='intensive' and T('Intensiv') or T('Basis')) end
     return c.size and sizeLabels[c.size] and (label..' · '..sizeLabels[c.size]) or label
@@ -664,7 +664,7 @@ end
 function U.contractRows(s,source,query,category,sort,status,farm,filter)
     local out={};local C=LEMarketContracts;local q=fold(query)
     for i,c in ipairs(source) do
-        if (not farm or c.farm==farm) and (not category or category=='all' or C.category(s,c.good)==category) and (not status or status=='all' or c.status==status) and orderFilter(c,filter) and (q=='' or fold(D.title(c.good)):find(q,1,true) or fold(c.good):find(q,1,true) or fold(c.station):find(q,1,true) or fold(c.buyer or ''):find(q,1,true) or fold(Locale.buyer(c.buyer) or ''):find(q,1,true)) then out[#out+1]={c=c,index=i} end
+        if (not farm or c.farm==farm) and (not category or category=='all' or C.category(s,c.good)==category) and (not status or status=='all' or c.status==status) and orderFilter(c,filter) and (q=='' or fold(D.title(c.good)):find(q,1,true) or fold(c.good):find(q,1,true) or fold(c.station):find(q,1,true) or fold(c.buyer or ''):find(q,1,true) or fold(Locale.buyer(c.buyer,D.title) or ''):find(q,1,true)) then out[#out+1]={c=c,index=i} end
     end
     local function value(c)
         if sort=='deadline' then return -c.deadline elseif sort=='accept' then return -(c.acceptUntil or c.deadline) elseif sort=='value' then return c.amount*c.price elseif sort=='premium' then local p=comparisonMarket(c);if not p and c.status~='offer' and E.valid(c.market) and c.market>0 then p=c.market end;return p and c.price/p or 0 elseif sort=='amount' then return c.amount elseif sort=='name' then return 0 else return c.gap or 0 end
@@ -708,14 +708,14 @@ function U.contracts(u,s)
     for i=offset+1,math.min(#list,offset+pageSize) do local entry=list[i];local c=entry.c;local y=.508-(i-offset-1)*.051
         local active=own and u.contractItem==c.id or (not own and u.offerItem and (c.offerId and u.offerItem.offerId==c.offerId or not c.offerId and u.offerItem.good==c.good and u.offerItem.station==c.station and C.kind(u.offerItem)==C.kind(c) and u.offerItem.size==c.size and u.offerItem.yieldTier==c.yieldTier and u.offerItem.amount==c.amount))
         if active then selected=c end
-        rect(.105,y,.79,.047,i%2==0 and 'row' or 'panel');U.button(u,.11,y+.005,.35,.037,clip(D.title(c.good)..' · '..(Locale.buyer(c.buyer) or c.station),40),function() u.contractItem=own and c.id or nil;u.offerItem=not own and c or nil end,active)
+        rect(.105,y,.79,.047,i%2==0 and 'row' or 'panel');U.button(u,.11,y+.005,.35,.037,clip(D.title(c.good)..' · '..(Locale.buyer(c.buyer,D.title) or c.station),40),function() u.contractItem=own and c.id or nil;u.offerItem=not own and c or nil end,active)
         contractText(.49,y+.024,.201,.014,D.num(c.amount)..' l · '..D.num(c.price)..T(' €/1.000 l'),'white',true)
         local market=comparisonMarket(c)
         local delta=market and market>0 and (c.price/market-1)*100
         local comparison=market and (T('Markt aktuell: ')..D.num(market)..' €'..(delta and (' · '..(delta>=0 and '+' or '')..D.num(delta,1)..' %') or '')) or T('Markt aktuell: –')
         contractText(.49,y+.008,.201,.011,own and (D.num(c.delivered)..T(' l geliefert')) or comparison,'muted')
         contractText(.70,y+.025,.186,.011,contractWindow(c),'white')
-        contractText(.70,y+.008,.186,.011,own and (c.status=='active' and s.month<C.start(c) and T('Noch nicht lieferbar') or contractStatusLabels[c.status]) or (c.offerId and (T('Annahmefrist bis: ')..D.date(c.acceptUntil)) or contractLabel(C,c)),C.kind(c)=='emergency' and 'amber' or 'muted')
+        contractText(.70,y+.008,.186,.011,own and (c.status=='active' and s.month<C.start(c) and T('Noch nicht lieferbar') or (contractStatusLabels[c.status] or T('Status unbekannt'))) or (c.offerId and (T('Annahmefrist bis: ')..D.date(c.acceptUntil)) or contractLabel(C,c)),C.kind(c)=='emergency' and 'amber' or 'muted')
     end
     if #list==0 then text(.105,.50,.015,T('Keine passenden Verträge. Filter oder Suche ändern.'),'muted') end
     -- List, navigation, details and action bar occupy separate vertical bands.
@@ -734,7 +734,7 @@ function U.contracts(u,s)
         local function right(i,label,color,bold,size)
             contractText(.518,.282-(i-1)*.021,.365,size or .0115,label,color or 'muted',bold)
         end
-        left(1,D.title(c.good)..' · '..(Locale.buyer(c.buyer) or c.station),'white',true,.014)
+        left(1,D.title(c.good)..' · '..(Locale.buyer(c.buyer,D.title) or c.station),'white',true,.014)
         left(2,contractLabel(C,c)..' · '..D.num(c.amount)..' l','white')
         left(3,T('Festwert: ')..D.num(c.amount*c.price/1000)..' € · '..D.num(c.price)..T(' €/1.000 l'),'amber',true)
         left(4,T('Abgabe: ')..c.station,'white')
@@ -744,7 +744,7 @@ function U.contracts(u,s)
             local expected=net or (c.status=='settled' and c.settlement or c.delivered*c.price/1000)
             right(1,T('Lieferung: ')..contractWindow(c),'white',true,.0125)
             right(2,T('Geliefert: ')..D.num(c.delivered)..' / '..D.num(c.amount)..' l')
-            right(3,T('Offen: ')..D.num(math.max(0,c.amount-c.delivered))..' l · '..(contractStatusLabels[c.status] or c.status),'white')
+            right(3,T('Offen: ')..D.num(math.max(0,c.amount-c.delivered))..' l · '..(contractStatusLabels[c.status] or T('Status unbekannt')),'white')
             local money=(c.status=='settled' and T('Gebucht: ') or T('Teilerlös: '))..D.num(expected,2)..' €'
             if c.financial==1 and (c.status=='settled' or penalty) then money=money..T(' · Strafe: ')..D.num(c.status=='settled' and c.penalty or penalty,2)..' €'
             else money=money..T(' · Vertrauen: ')..D.num(r.score) end
@@ -830,19 +830,57 @@ function U.draw(u)
         u.hits[idx]={x=x,y=.757,w=.108,h=.041,action=function() if u.tab==3 and i~=3 then u.newsSelected=nil; u.readDetail=nil end; u.tab=i; u.focus=i; U.releaseSearch(u) end}
     end
     line(.105,.748,.895,.748,'lime',.002)
-    if not s.enabled and u.tab~=6 then heading(.105,.70,T('Living Economy ist deaktiviert'),T('Aktiviere den dynamischen Markt in den Einstellungen.')); U.button(u,.105,.61,.22,.043,T('Zu den Einstellungen'),function() u.tab=6 end,false)
-    else ({U.overview,U.markets,U.news,U.farming,U.industry,U.settings,U.contracts})[u.tab](u,s) end
+    if not s.enabled and u.tab~=7 then heading(.105,.70,T('Living Economy ist deaktiviert'),T('Aktiviere den dynamischen Markt in den Einstellungen.')); U.button(u,.105,.61,.22,.043,T('Zu den Einstellungen'),function() u.tab=7 end,false)
+    else ({U.overview,U.markets,U.news,U.farming,U.industry,U.contracts,U.settings})[u.tab](u,s) end
     if u.focus>#u.hits then u.focus=1 end
     text(.105,.102,.010,T('Maus: auswählen  ·  Tastatur: Pfeile + Enter  ·  Suche: Suchdialog öffnen'),'muted')
     setTextColor(1,1,1,1); if setTextBold then setTextBold(false) end
 end
 -- Native frame class is defined only inside the actual engine (mock tests can
--- exercise the rendering model separately). Register at the end of the paging
--- list to avoid manipulating the ordering of existing pages.
+-- exercise the rendering model separately). Insert our page after Prices.
+local function ownPosition(list,elementOf,menu)
+    if type(list)~='table' then return nil end
+    local fallback
+    for i,entry in ipairs(list) do
+        local element=elementOf(entry)
+        if element==menu.pageStatistics then return i+1 end
+        if not fallback and (element==menu.pageSettings or element==menu.pageHelpLine) then fallback=i end
+    end
+    return fallback
+end
+local sameElement=function(v)return v end
+local pageElement=function(v)return v.element end
+local function moveOwn(list,elementOf,menu,frame)
+    if type(list)~='table' then return end
+    local current; for i,v in ipairs(list) do if elementOf(v)==frame then current=i;break end end
+    if not current then return end
+    local item=table.remove(list,current)
+    local target=ownPosition(list,elementOf,menu)
+    table.insert(list,target or math.min(current,#list+1),item)
+end
+local function positionOwnPage(menu,frame)
+    local paging=menu.pagingElement
+    local selected=type(paging.pages)=='table' and paging.pages[paging.currentPageIndex or 0]
+    moveOwn(paging.elements,sameElement,menu,frame)
+    moveOwn(paging.pages,pageElement,menu,frame)
+    moveOwn(menu.pageFrames,sameElement,menu,frame)
+    -- Preserve the currently selected page object, even if its array index moves.
+    if selected then
+        local mapping=0
+        for i,page in ipairs(paging.pages) do
+            if not page.disabled then mapping=mapping+1 end
+            if page==selected then
+                paging.currentPageIndex=i
+                if not page.disabled then paging.currentPageMappingIndex=mapping end
+                break
+            end
+        end
+    end
+end
 local frameClass
 function U.install(m,menu)
     if not menu or not TabbedMenuFrameElement or not Class or not g_gui or not (modDir or g_currentModDirectory) or not GuiUtils or not menu.pagingElement or type(menu.registerPage)~='function' or type(menu.addPageTab)~='function' or type(menu.rebuildTabList)~='function' then return false,'native GUI unavailable' end
-    if menu.leAgrarMarketFrame then local f=menu.leAgrarMarketFrame; f.ui=U.new(m); f.leDrawFailed=false; m.marketFrame=f; if menu.updatePages then menu:updatePages() else menu:rebuildTabList() end; report('REBOUND',T('Agrarmarkt')); return true end
+    if menu.leAgrarMarketFrame then local f=menu.leAgrarMarketFrame; f.ui=U.new(m); f.leDrawFailed=false; m.marketFrame=f; positionOwnPage(menu,f); menu.pagingElement:updatePageMapping(); if menu.updatePages then menu:updatePages() else menu:rebuildTabList() end; report('REBOUND',T('Agrarmarkt')); return true end
     if not frameClass then
         local F={}; local mt=Class(F,TabbedMenuFrameElement); frameClass=F
         function F.new() return TabbedMenuFrameElement.new(nil,mt) end
@@ -889,9 +927,10 @@ function U.install(m,menu)
         paging:addElement(f); added=true
         -- Translation lookup can be mod-scoped. Give the new page its explicit title.
         for _,p in ipairs(paging.pages or {}) do if p.element==f then p.title=T('Agrarmarkt') end end
-        menu:registerPage(f,nil,function() return f.ui~=nil and f.ui.manager.active and not f.ui.manager.failed and not f.leDrawFailed end); registered=true
+        menu:registerPage(f,ownPosition(menu.pageFrames,sameElement,menu),function() return f.ui~=nil and f.ui.manager.active and not f.ui.manager.failed and not f.leDrawFailed end); registered=true
         menu:addPageTab(f,dir..'gui/marketIcon.dds',iconUV)
         menu.leAgrarMarketFrame=f
+        positionOwnPage(menu,f)
         if paging.updateAbsolutePosition then paging:updateAbsolutePosition() end
         paging:updatePageMapping(); if menu.updatePages then menu:updatePages() else menu:rebuildTabList(); if menu.setPageSelectorTitles then menu:setPageSelectorTitles() end end
     end)

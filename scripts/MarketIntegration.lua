@@ -9,7 +9,7 @@ local L=LELiveMarket
 local C=LEMarketContracts
 local D,U=LEMarketUIData,LEAgrarMarketUI
 local M={}
-local VERSION='0.5.6.1'
+local VERSION='0.5.6.3'
 local unpackValues=table.unpack or unpack
 local function pack(...) return {n=select('#',...),...} end
 LEMarketDiagnostics={lines={},dropped=0}
@@ -36,7 +36,7 @@ function M:exportDiagnostics()
         if saveXMLFile(xml)==false then error('saveXMLFile failed') end
     end)
     if xml and xml~=0 then pcall(delete,xml) end
-    if not ok then log('EXPORT_FAIL',err); return false,tostring(err) end
+    if not ok then log('EXPORT_FAIL',err); return false,T('XML-Export fehlgeschlagen – siehe Log') end
     log('EXPORT_OK',filename); return true,filename
 end
 local function month()
@@ -363,18 +363,18 @@ function M:watchSales()
     if changed and self.state.live then self.contractOfferCache=nil;self:refreshFactors() end
 end
 function M:sales(name)
-    if not self.state or self.failed then return 'LEMarket: unavailable' end
+    if not self.state or self.failed then return T('LEMarket: nicht verfügbar') end
     self:advanceClock();self:watchSales()
     if name=='on' or name=='off' then
         if self.state.live then return T('LEMarket: Live-Abrechnung zuerst deaktivieren') end
         self.state.salesImpactEnabled=name=='on'
         if name=='off' then for _,g in pairs(self.state.goods) do g.pendingSales=0 end end
-        log('SALES_MODULE',self.state.salesImpactEnabled); return 'LEMarket: monthly sales impact '..name
+        log('SALES_MODULE',self.state.salesImpactEnabled); return T('LEMarket: Regionale Verkaufswirkung: ')..(name=='on' and T('An') or T('Aus'))
     end
     name=string.upper(tostring(name or 'WHEAT')); local g=self.state.goods[name]
-    if not g or not self.activeNames[name] then return 'LEMarket: unknown good' end
+    if not g or not self.activeNames[name] then return T('LEMarket: unbekannte Ware') end
     log('SALES',name,string.format('litres=%.3f',g.sold),string.format('paid=%.3f',g.paid),string.format('pending=%.3f',g.pendingSales),string.format('lastLitres=%.3f',g.lastSold),string.format('lastPaid=%.3f',g.lastPaid),string.format('lastStockAdd=%.6f',g.lastSalesStock),'reference='..tostring(E.reference(self.state,name,'sales') or 'none'),self.state.salesImpactEnabled)
-    return 'LEMarket: sales in log'
+    return T('LEMarket: Verkäufe im Log')
 end
 function M:refreshFactors()
     self.contractPriceRevision=(self.contractPriceRevision or 0)+1
@@ -496,7 +496,7 @@ function M:drawHistory(p)
     if not self.state or not self.state.enabled or not a or a.p~=p or not a.graph or p.currentPage~=1 or not p.visible then return end
     local x,y,w,h=graphRect(p); if not x then return end
     local graph=a.graph; local left=x+w*0.08; local right=x+w*0.96; local bottom=y+h*0.13; local top=y+h*0.62
-    local virtual=LEMarketChart.virtualLine(self.state,a.name,not g_languageShort or g_languageShort=='de')
+    local virtual=LEMarketChart.virtualLine(self.state,a.name,Locale.isGerman())
     if virtual then top=y+h*0.52 end
     local world=self.state.worldEnabled and self.state.virtualEnabled and self.state.balanceEnabled and virtual
     local outlook=self.state.forecastEnabled and a.name and graph.forecast
@@ -510,12 +510,12 @@ function M:drawHistory(p)
     end
     if type(setTextAlignment)=='function' and RenderText and RenderText.ALIGN_LEFT then setTextAlignment(RenderText.ALIGN_LEFT) end
     if type(setTextBold)=='function' then setTextBold(false) end
-    local german=not g_languageShort or g_languageShort=='de'
+    local german=Locale.isGerman()
     local second=wide and (x+w*.57) or left
     local quote=a.name and self.quotes[a.name]
     local headline=quote and string.format(german and 'Marktmittel aktuell (%d Stationen): %.0f EUR / 1.000 l' or 'Current market mean (%d stations): %.0f EUR / 1,000 l',self.quoteCounts[a.name] or 0,quote) or (german and 'Marktpreis aktuell: nicht verfuegbar' or 'Current market price: unavailable')
     if compact then
-        local german=not g_languageShort or g_languageShort=='de'
+        local german=Locale.isGerman()
         textAt(left,y+h*.95,.014,headline)
         local change=graph.change
         if change then textAt(left,y+h*.895,.012,string.format(german and '%+.1f %% zum Vormonat (Stichprobe)' or '%+.1f %% vs previous month (sample)',change),change>0 and .65 or .93,change>0 and .83 or .43,change>0 and .27 or .37) end
@@ -660,7 +660,7 @@ function M:installChart()
                 obj.hasAnyFluctuations=false; container:setVisible(false)
                 if g then M:quote(name) end
                 local h=g and g.history[#g.history]
-                local german=not g_languageShort or g_languageShort=='de'
+                local german=Locale.isGerman()
                 local msg=german and 'Living Economy: Historie wird erfasst (keine Saisonprognose).' or 'Living Economy: recording history (no seasonal forecast).'
                 if h then msg=string.format(german and 'Living Economy: Letzte Messung %.0f EUR / 1000 l | %d Monatswerte' or 'Living Economy: Last sample %.0f EUR / 1000 l | %d monthly samples',h.price,#g.history) end
                 local graph=g and LEMarketChart.layout(g.history,M.state.month,M.state.forecastEnabled and not M.priceForecastHidden and W.forecast(M.state,name,M.quotes[name]) or nil,M.quotes[name],M.chartMonths)
@@ -699,7 +699,7 @@ function M:installChart()
                     M.visual.graph=nil; M.visual.label:setVisible(true)
                     for _,a in ipairs(M.visual.axes or {}) do a.obj:setVisible(a.visible) end
                     if M.visual.name and M.state.goods[M.visual.name] then
-                        local current,previous,effect=LEMarketChart.salesLines(M.state,M.visual.name,not g_languageShort or g_languageShort=='de')
+                        local current,previous,effect=LEMarketChart.salesLines(M.state,M.visual.name,Locale.isGerman())
                         M.visual.label:setText(M.visual.label.text..'\n'..current..'\n'..previous..'\n'..effect)
                     end
                 end
@@ -729,16 +729,16 @@ function M:installMarketUI()
     end
 end
 function M:marketUICommand(mode,name)
-    if not U or not self.uiArchive then return T('LEMarket: Agrarmarkt unavailable') end
-    if mode=='open' then if not self.marketPageReady or not U.open(self,name and string.upper(name)) then return T('LEMarket: Agrarmarkt unavailable; see UI_FALLBACK') end; return T('LEMarket: Agrarmarkt') end
+    if not U or not self.uiArchive then return T('LEMarket: Agrarmarkt nicht verfügbar') end
+    if mode=='open' then if not self.marketPageReady or not U.open(self,name and string.upper(name)) then return T('LEMarket: Agrarmarkt nicht verfügbar; siehe UI_FALLBACK') end; return T('LEMarket: Agrarmarkt') end
     if mode=='search' or mode=='industry' or mode=='contracts' then
-        local f=self.marketFrame; if not f or not f.ui then return T('LEMarket: Agrarmarkt unavailable') end
-        local u=f.ui; U.releaseSearch(u); u.tab=mode=='search' and 2 or mode=='contracts' and 7 or 5
+        local f=self.marketFrame; if not f or not f.ui then return T('LEMarket: Agrarmarkt nicht verfügbar') end
+        local u=f.ui; U.releaseSearch(u); u.tab=mode=='search' and 2 or mode=='contracts' and 6 or 5
         U.applySearch(u,mode=='search' and 'searchMarket' or mode=='contracts' and 'searchContracts' or 'searchIndustry',name or '')
-        return 'LEMarket: search filter updated'
+        return T('LEMarket: Suchfilter aktualisiert')
     end
     log('UI_STATUS','registered='..tostring(self.marketPageReady),'news='..#self.uiArchive.news,'areaMonths='..#self.uiArchive.areas)
-    return 'LEMarket: UI status in log'
+    return T('LEMarket: Menüstatus im Log')
 end
 function M:refreshChart()
     self.uiRevision=(self.uiRevision or 0)+1
@@ -759,37 +759,37 @@ function M:enable(resume)
     self:watchSales(); self.state.enabled=true; self:sample(); self:refreshChart(); return true
 end
 function M:cmd(mode)
-    if not self.state or self.failed then return 'LEMarket: unavailable, see log' end
-    if mode=='on' then local ok,why=self:enable(); log(ok and 'ENABLED' or 'BLOCKED',why or 'test save only'); return ok and 'LEMarket: active' or ('LEMarket: '..why) end
+    if not self.state or self.failed then return T('LEMarket: nicht verfügbar, siehe Log') end
+    if mode=='on' then local ok,why=self:enable(); log(ok and 'ENABLED' or 'BLOCKED',why or 'test save only'); return ok and T('LEMarket: aktiv') or T('LEMarket: Aktivierung nicht möglich – siehe Log') end
     if mode=='off' and self.state.live then return T('LEMarket: zuerst Live-Abrechnung deaktivieren (leMarketWorld live off)') end
-    if mode=='off' then self:deactivate(); log('DISABLED'); return 'LEMarket: native prices restored' end
+    if mode=='off' then self:deactivate(); log('DISABLED'); return T('LEMarket: Spielpreise wiederhergestellt') end
     log('STATUS',self.state.enabled,self.state.month)
     log('SETTINGS','season='..self.state.seasonStrength,'goods='..tostring(self.catalogCount),'hour='..tostring(self.hour),'balance='..tostring(self.state.balanceEnabled),'salesImpact='..tostring(self.state.salesImpactEnabled),'virtual='..tostring(self.state.virtualEnabled),'region='..self.state.regionScale,'regionMode='..self.state.regionMode,'links='..tostring(self.state.linksEnabled))
     for _,name in ipairs(orderedGoods(self.state)) do local g=self.state.goods[name]; log('GOOD',name,string.format('factor=%.6f',g.factor),'samples='..#g.history,string.format('effective=%.6f',self.factors[name] or g.factor)) end
-    return 'LEMarket: status in log.txt'
+    return T('LEMarket: Status in log.txt')
 end
 function M:history(name)
-    if not self.state then return 'LEMarket: not ready' end
-    name=string.upper(tostring(name or 'WHEAT')); local g=self.state.goods[name]; if not g then return 'LEMarket: unknown good' end
+    if not self.state then return T('LEMarket: nicht bereit') end
+    name=string.upper(tostring(name or 'WHEAT')); local g=self.state.goods[name]; if not g then return T('LEMarket: unbekannte Ware') end
     for _,h in ipairs(g.history) do log('HISTORY',name,h.month,string.format('%.3f EUR/1000l',h.price)) end
-    return 'LEMarket: history in log.txt'
+    return T('LEMarket: Preishistorie in log.txt')
 end
 function M:shock(name,value)
     if self.state and self.state.live then return T('LEMarket: Live-Abrechnung zuerst deaktivieren') end
-    if not self.state or not self.state.enabled then return 'LEMarket: activate first' end
+    if not self.state or not self.state.enabled then return T('LEMarket: zuerst aktivieren') end
     name=string.upper(tostring(name)); local g=self.state.goods[name]; local f=tonumber(value)
-    if not g or not self.activeNames[name] or not E.valid(f) or f<0.55 or f>1.65 then return 'Usage: leMarketShock WHEAT 0.7 (0.55-1.65)' end
-    g.factor=f; self:refreshFactors(); self:sample(); self:refreshChart(); log('SHOCK',name,f); return 'LEMarket: factor set (persisted when saving)'
+    if not g or not self.activeNames[name] or not E.valid(f) or f<0.55 or f>1.65 then return T('Verwendung: leMarketShock WHEAT 0.7 (0.55-1.65)') end
+    g.factor=f; self:refreshFactors(); self:sample(); self:refreshChart(); log('SHOCK',name,f); return T('LEMarket: Faktor gesetzt (wird gespeichert)')
 end
 function M:season(value)
-    if not self.state or self.failed then return 'LEMarket: unavailable' end
+    if not self.state or self.failed then return T('LEMarket: nicht verfügbar') end
     local v=tonumber(value)
-    if not E.valid(v) or v<0 or v>1 then return 'Usage: leMarketSeason 0.35 (0-1)' end
+    if not E.valid(v) or v<0 or v>1 then return T('Verwendung: leMarketSeason 0.35 (0-1)') end
     self.state.seasonStrength=v; self.seasonSeen={}; if self.state.enabled then self:sample(); self:refreshChart() end
-    log('SEASON_SETTING',v); return 'LEMarket: season strength set'
+    log('SEASON_SETTING',v); return T('LEMarket: Saisonstärke gesetzt')
 end
 function M:inspect(name)
-    if not self.state then return 'LEMarket: unavailable' end
+    if not self.state then return T('LEMarket: nicht verfügbar') end
     name=string.upper(tostring(name or 'WHEAT'))
     for id,n in pairs(self.ids) do if n==name then
         for _,st in ipairs(stations()) do if st.acceptedFillTypes and st.acceptedFillTypes[id] then
@@ -814,65 +814,65 @@ function M:inspect(name)
         end
     end
     for k,v in pairs(SellingStation or {}) do if type(k)=='string' and (k:find('PRICE') or k:find('TREND')) and type(v)=='number' then log('TREND_CONSTANT',k,v) end end
-    return 'LEMarket: quotes and native trend codes in log'
+    return T('LEMarket: Stationspreise und Trendcodes im Log')
 end
 function M:balance(name,supply,demand,stock)
-    if not self.state or self.failed then return 'LEMarket: unavailable' end
+    if not self.state or self.failed then return T('LEMarket: nicht verfügbar') end
     if name=='on' or name=='off' then
         if self.state.live then return T('LEMarket: Live-Abrechnung zuerst deaktivieren') end
-        self:watchSales(); self.state.balanceEnabled=name=='on'; if name=='off' then for _,g in pairs(self.state.goods) do g.pendingSales=0 end end; self:refreshFactors(); self:refreshChart(); log('BALANCE_MODULE',self.state.balanceEnabled); return 'LEMarket: balance module '..name
+        self:watchSales(); self.state.balanceEnabled=name=='on'; if name=='off' then for _,g in pairs(self.state.goods) do g.pendingSales=0 end end; self:refreshFactors(); self:refreshChart(); log('BALANCE_MODULE',self.state.balanceEnabled); return T('LEMarket: Angebots-/Nachfragemodul: ')..(name=='on' and T('An') or T('Aus'))
     end
     name=string.upper(tostring(name or 'WHEAT')); local g=self.state.goods[name]
-    if not g or not self.activeNames[name] then return 'LEMarket: unknown good' end
+    if not g or not self.activeNames[name] then return T('LEMarket: unbekannte Ware') end
     if supply~=nil then
-        if not self.state.enabled or not self.state.balanceEnabled then return 'LEMarket: activate market and balance module first' end
-        if W.ledgerApplies(self.state,name) then return 'LEMarket: physical ledger active; manual index override disabled' end
-        if not E.setBalance(g,tonumber(supply),tonumber(demand),tonumber(stock)) then return 'Usage: leMarketBalance WHEAT 0.7 1.2 0.8 (supply/demand .6-1.5, stock .4-1.6)' end
+        if not self.state.enabled or not self.state.balanceEnabled then return T('LEMarket: zuerst Markt und Angebots-/Nachfragemodul aktivieren') end
+        if W.ledgerApplies(self.state,name) then return T('LEMarket: Warenbilanz aktiv; manuelle Indexänderung gesperrt') end
+        if not E.setBalance(g,tonumber(supply),tonumber(demand),tonumber(stock)) then return T('Verwendung: leMarketBalance WHEAT 0.7 1.2 0.8 (Angebot/Nachfrage .6-1.5, Lager .4-1.6)') end
         self:refreshFactors(); self:refreshChart()
     end
     log('BALANCE',name,string.format('supply=%.6f',g.supply),string.format('demand=%.6f',g.demand),string.format('stock=%.6f',g.stock),string.format('pressure=%.6f',E.pressure(g)),string.format('effective=%.6f',self.factors[name] or g.factor),self.state.balanceEnabled)
-    return 'LEMarket: balance in log'
+    return T('LEMarket: Marktbilanz im Log')
 end
 function M:virtual(name)
     if self.state and self.state.live and (name=='on' or name=='off') then return T('LEMarket: Live-Abrechnung zuerst deaktivieren') end
-    if not self.state or self.failed then return 'LEMarket: unavailable' end
+    if not self.state or self.failed then return T('LEMarket: nicht verfügbar') end
     if name=='on' or name=='off' then
         self.state.virtualEnabled=name=='on'
         self:refreshFactors(); self:refreshChart(); log('VIRTUAL_MODULE',self.state.virtualEnabled)
-        return 'LEMarket: virtual flows '..name..' (next month)'
+        return T('LEMarket: Virtueller Handel: ')..(name=='on' and T('An') or T('Aus'))..T(' (ab nächstem Monat)')
     end
     name=string.upper(tostring(name or 'WHEAT'))
     local g=self.state.goods[name]; local ref=E.reference(self.state,name)
-    if not g or not self.activeNames[name] or not ref then return 'LEMarket: virtual flow not supported' end
+    if not g or not self.activeNames[name] or not ref then return T('LEMarket: virtueller Warenstrom nicht unterstützt') end
     log('VIRTUAL',name,'enabled='..tostring(self.state.virtualEnabled),'balance='..tostring(self.state.balanceEnabled),'month='..g.virtualMonth,'sold='..string.format('%.3f',g.virtualSold),'bought='..string.format('%.3f',g.virtualBought),'unmet='..string.format('%.3f',g.virtualUnmet),'stockDelta='..string.format('%.6f',g.virtualStockDelta),'reference='..ref,'settledReference='..g.virtualReferenceUsed)
-    return 'LEMarket: virtual flows in log'
+    return T('LEMarket: virtuelle Warenströme im Log')
 end
 function M:region(mode)
     if self.state and self.state.live and mode and mode~='status' then return T('LEMarket: Live-Abrechnung zuerst deaktivieren') end
-    if not self.state or self.failed then return 'LEMarket: unavailable' end
+    if not self.state or self.failed then return T('LEMarket: nicht verfügbar') end
     local s=self.state; local side=g_currentMission and g_currentMission.terrainSize
     local auto=E.areaScale(side)
     if mode=='auto' then
-        if not auto then return 'LEMarket: terrain size unavailable; use numeric scale' end
+        if not auto then return T('LEMarket: Kartengröße nicht verfügbar; numerischen Maßstab verwenden') end
         s.regionMode='auto'; s.regionScale=auto
     elseif mode and mode~='status' then
         local value=tonumber(mode)
-        if not E.valid(value) or value<0.25 or value>16 then return 'Usage: leMarketRegion auto|status|0.25..16' end
+        if not E.valid(value) or value<0.25 or value>16 then return T('Verwendung: leMarketRegion auto|status|0.25..16') end
         s.regionMode='fixed'; s.regionScale=value
     end
     self:refreshChart(); log('REGION',s.regionMode,'scale='..s.regionScale,'terrainSide='..tostring(side),'autoScale='..tostring(auto))
-    return 'LEMarket: regional scale in log (future settlements)'
+    return T('LEMarket: Regionalmaßstab im Log (künftige Abrechnungen)')
 end
 function M:links(mode)
     if self.state and self.state.live and (mode=='on' or mode=='off') then return T('LEMarket: Live-Abrechnung zuerst deaktivieren') end
-    if not self.state or self.failed then return 'LEMarket: unavailable' end
+    if not self.state or self.failed then return T('LEMarket: nicht verfügbar') end
     local s=self.state
-    if mode=='on' or mode=='off' then s.linksEnabled=mode=='on'; log('LINKS_MODULE',s.linksEnabled); return 'LEMarket: cereal substitution '..mode..' (next month)' end
+    if mode=='on' or mode=='off' then s.linksEnabled=mode=='on'; log('LINKS_MODULE',s.linksEnabled); return T('LEMarket: Getreide-Substitution: ')..(mode=='on' and T('An') or T('Aus'))..T(' (ab nächstem Monat)') end
     local preview=E.substitution(s)
     for _,name in ipairs({'WHEAT','BARLEY','OAT','MAIZE','SORGHUM'}) do
         if s.goods[name] and self.activeNames[name] then log('LINKS',name,'enabled='..tostring(s.linksEnabled),'last='..string.format('%.6f',s.goods[name].lastSubstitution),'nextIndicative='..string.format('%.6f',preview[name] or 0)) end
     end
-    return 'LEMarket: cereal substitution in log'
+    return T('LEMarket: Getreide-Substitution im Log')
 end
 -- Read-only map calibration. Missing or partial field data falls back to the existing terrain reference.
 -- Read-only native planting windows for the player's planning view. Harvest
@@ -1095,30 +1095,30 @@ function M:worldReport(light)
     end
 end
 function M:world(mode,value)
-    if not self.state or self.failed then return 'LEMarket: unavailable' end
+    if not self.state or self.failed then return T('LEMarket: nicht verfügbar') end
     local s=self.state
     if mode=='live' then
         if value=='off' then
             self:watchSales();if s.live then log('LIVE_ABORT','unclosed virtual slots discarded; native transactions unchanged',s.month,s.live.slot) end
             s.live=nil;s.liveRestore=nil;s.liveEnabled=false;s.quantityMode=false;s.quantityRefs={};s.liveRawRefs={};s.quantityGraph=nil
         elseif value=='on' then
-            if not (s.enabled and s.balanceEnabled and s.virtualEnabled and s.worldEnabled and s.ledgerEnabled) then return 'LEMarket: activate ledger first' end
+            if not (s.enabled and s.balanceEnabled and s.virtualEnabled and s.worldEnabled and s.ledgerEnabled) then return T('LEMarket: zuerst Warenbilanz aktivieren') end
             s.liveEnabled=true;self:discoverRecipeLinks();self:advanceClock()
-        else return 'LEMarket: live on/off' end
-        self:refreshFactors();self:refreshChart();return 'LEMarket: live '..value
+        else return T('LEMarket: Live-Abrechnung: on/off') end
+        self:refreshFactors();self:refreshChart();return T('LEMarket: Live-Abrechnung: ')..(value=='on' and T('An') or T('Aus'))
     end
     if s.live and mode and mode~='status' and mode~='forecast' then return T('LEMarket: Live-Abrechnung zuerst deaktivieren') end
     if mode=='on' then s.worldEnabled=true; s.virtualEnabled=true
     elseif mode=='off' then s.worldEnabled=false
     elseif mode=='calibrate' then self:calibrateWorld(); self:discoverRecipeLinks()
-    elseif mode=='fertility' then local v=tonumber(value); if not E.valid(v) or v<.5 or v>1.5 then return 'Usage: leMarketWorld fertility 0.5..1.5 (next crop year)' end; s.fertility=v
+    elseif mode=='fertility' then local v=tonumber(value); if not E.valid(v) or v<.5 or v>1.5 then return T('Verwendung: leMarketWorld fertility 0.5..1.5 (nächstes Anbaujahr)') end; s.fertility=v
     elseif mode=='events' or mode=='chains' or mode=='forecast' or mode=='industry' or mode=='ledger' then
-        if value~='on' and value~='off' then return 'Use on/off' end
+        if value~='on' and value~='off' then return T('Bitte on/off verwenden') end
         s[mode..'Enabled']=value=='on'
         if (mode=='chains' or mode=='industry') and value=='on' then self:discoverRecipeLinks() end
         if mode=='chains' and value=='off' then for _,g in pairs(s.goods) do g.chainCost=1 end end
     end
-    self:refreshFactors(); self:refreshChart(); self:worldReport(); return 'LEMarket: world settings / report in log'
+    self:refreshFactors(); self:refreshChart(); self:worldReport(); return T('LEMarket: Welteinstellungen aktualisiert; Bericht im Log')
 end
 function M:exportCommand()
     if self.state and not self.failed then self:surveyFields() end
@@ -1139,31 +1139,31 @@ function M:activateFullMarket(live,source)
     return true
 end
 function M:batchTest(mode)
-    if not self.state or self.failed then return 'LEMarket: unavailable' end
+    if not self.state or self.failed then return T('LEMarket: nicht verfügbar') end
     local ok,result=pcall(W.selftest); log('WORLD_SELFTEST',ok and 'PASS' or 'FAIL',result)
-    if not ok then self:exportDiagnostics(); return 'LEMarket: isolated test failed; see log' end
-    if D and D.selftest then local uiOK,uiResult=pcall(D.selftest); log('UI_SELFTEST',uiOK and 'PASS' or 'FAIL',uiResult); if not uiOK then self:exportDiagnostics(); return 'LEMarket: UI data test failed; see log' end end
-    local auditOK,audit=pcall(W.audit); log('MARKET_AUDIT',auditOK and 'PASS' or 'FAIL',auditOK and #audit or audit); if not auditOK then self:exportDiagnostics(); return 'LEMarket: audit failed; see log' end
+    if not ok then self:exportDiagnostics(); return T('LEMarket: isolierter Test fehlgeschlagen; siehe Log') end
+    if D and D.selftest then local uiOK,uiResult=pcall(D.selftest); log('UI_SELFTEST',uiOK and 'PASS' or 'FAIL',uiResult); if not uiOK then self:exportDiagnostics(); return T('LEMarket: Menüdaten-Test fehlgeschlagen; siehe Log') end end
+    local auditOK,audit=pcall(W.audit); log('MARKET_AUDIT',auditOK and 'PASS' or 'FAIL',auditOK and #audit or audit); if not auditOK then self:exportDiagnostics(); return T('LEMarket: Prüfung fehlgeschlagen; siehe Log') end
     for _,r in ipairs(audit) do log('AUDIT_CASE',r.label,'changed='..r.changed,'baseline='..r.baseline) end
     local industryOK,industryAudit=pcall(W.industryAudit); log('INDUSTRY_AUDIT',industryOK and 'PASS' or 'FAIL',industryOK and #industryAudit or industryAudit)
-    if not industryOK then self:exportDiagnostics(); return 'LEMarket: industry audit failed; see log' end
+    if not industryOK then self:exportDiagnostics(); return T('LEMarket: Industrieprüfung fehlgeschlagen; siehe Log') end
     for _,r in ipairs(industryAudit) do log('INDUSTRY_AUDIT_CASE',r.label,'changed='..r.changed,'baseline='..r.baseline) end
     local ledgerOK,ledgerAudit=pcall(W.ledgerAudit); log('LEDGER_AUDIT',ledgerOK and 'PASS' or 'FAIL',ledgerAudit)
-    if not ledgerOK then self:exportDiagnostics(); return 'LEMarket: ledger audit failed; see log' end
+    if not ledgerOK then self:exportDiagnostics(); return T('LEMarket: Warenbilanzprüfung fehlgeschlagen; siehe Log') end
     local policyOK,policyAudit=pcall(W.stockAudit); log('STOCK_POLICY_AUDIT',policyOK and 'PASS' or 'FAIL',policyAudit)
-    if not policyOK then self:exportDiagnostics(); return 'LEMarket: stock policy audit failed; see report' end
+    if not policyOK then self:exportDiagnostics(); return T('LEMarket: Lagerprüfung fehlgeschlagen; siehe Bericht') end
     local farmOK,farmAudit=pcall(W.farmAudit); log('FARM_POLICY_AUDIT',farmOK and 'PASS' or 'FAIL',farmAudit)
-    if not farmOK then self:exportDiagnostics(); return 'LEMarket: farm policy audit failed; see report' end
-    local liveOK,liveAudit=pcall(L.audit);log('LIVE_INDUSTRY_AUDIT',liveOK and 'PASS' or 'FAIL',liveAudit);if not liveOK then self:exportDiagnostics();return 'LEMarket: live audit failed' end
-    local forageOK,forageAudit=pcall(L.forageAudit);log('FORAGE_AUDIT',forageOK and 'PASS' or 'FAIL',forageAudit);if not forageOK then self:exportDiagnostics();return 'LEMarket: forage audit failed' end
+    if not farmOK then self:exportDiagnostics(); return T('LEMarket: Hoflagerprüfung fehlgeschlagen; siehe Bericht') end
+    local liveOK,liveAudit=pcall(L.audit);log('LIVE_INDUSTRY_AUDIT',liveOK and 'PASS' or 'FAIL',liveAudit);if not liveOK then self:exportDiagnostics();return T('LEMarket: Live-Prüfung fehlgeschlagen') end
+    local forageOK,forageAudit=pcall(L.forageAudit);log('FORAGE_AUDIT',forageOK and 'PASS' or 'FAIL',forageAudit);if not forageOK then self:exportDiagnostics();return T('LEMarket: Futterprüfung fehlgeschlagen') end
     local stageOK,stageAudit=pcall(W.stageAudit); log('HARVEST_STAGE_AUDIT',stageOK and 'PASS' or 'FAIL',stageAudit)
-    if not stageOK then self:exportDiagnostics(); return 'LEMarket: harvest stage audit failed; see report' end
-    local contractOK,contractAudit=pcall(C.audit);log('CONTRACT_AUDIT',contractOK and 'PASS' or 'FAIL',contractAudit);if not contractOK then self:exportDiagnostics();return 'LEMarket: contract audit failed' end
+    if not stageOK then self:exportDiagnostics(); return T('LEMarket: Erntephasenprüfung fehlgeschlagen; siehe Bericht') end
+    local contractOK,contractAudit=pcall(C.audit);log('CONTRACT_AUDIT',contractOK and 'PASS' or 'FAIL',contractAudit);if not contractOK then self:exportDiagnostics();return T('LEMarket: Vertragsprüfung fehlgeschlagen') end
     local trackOK,trackAudit=pcall(D.trackingAudit); log('EVENT_TRACK_AUDIT',trackOK and 'PASS' or 'FAIL',trackAudit)
-    if not trackOK then self:exportDiagnostics(); return 'LEMarket: event tracking audit failed; see log' end
-    if mode=='audit' then local yes=self:exportDiagnostics(); return yes and 'LEMarket: audit exported' or 'LEMarket: isolated market audit in log' end
+    if not trackOK then self:exportDiagnostics(); return T('LEMarket: Ereignisprüfung fehlgeschlagen; siehe Log') end
+    if mode=='audit' then local yes=self:exportDiagnostics(); return yes and T('LEMarket: Prüfbericht exportiert') or T('LEMarket: isolierte Marktprüfung im Log') end
     if (mode=='start' or mode=='legacy') and not self.state.live then
-        local yes,why=self:activateFullMarket(mode=='start','manual'); if not yes then log('BLOCKED',why); return 'LEMarket: blocked' end
+        local yes,why=self:activateFullMarket(mode=='start','manual'); if not yes then log('BLOCKED',why); return T('LEMarket: blockiert') end
     end
     if D and self.uiArchive then D.capture(self.state,self.uiArchive); D.track(self.state,self.uiArchive) end
     self:advanceClock();self:watchSales()
@@ -1212,9 +1212,9 @@ function M:batchTest(mode)
 end
 function M:chartRange(value)
     local n=tonumber(value)
-    if n~=3 and n~=12 and n~=36 then return 'Usage: leMarketChart 3 | 12 | 36' end
+    if n~=3 and n~=12 and n~=36 then return T('Verwendung: leMarketChart 3 | 12 | 36') end
     self.chartMonths=n; if self.marketFrame and self.marketFrame.ui then self.marketFrame.ui.range=n end; self:refreshChart()
-    log('CHART_RANGE',n); return 'LEMarket: chart history range changed (session only)'
+    log('CHART_RANGE',n); return T('LEMarket: Zeitraum der Preishistorie geändert (nur diese Sitzung)')
 end
 function M:contractFarm()
     local m=g_currentMission;if not m or type(m.getFarmId)~='function' then return nil end
@@ -1398,7 +1398,7 @@ function M:contractSettlement(c)
     local mission=g_currentMission;if not mission or mission.isServer==false or type(mission.addMoney)~='function' or not MoneyType or not (MoneyType.MISSIONS or MoneyType.SOLD_PRODUCTS or MoneyType.HARVEST_INCOME) then return T('Geldschnittstelle nicht verfügbar') end
     if C.settle(self.state,c,function(net,farm)return self:contractBook(net,farm) end) then
         log('CONTRACT_SETTLED',c.id,c.good,'net='..c.settlement,'penalty='..c.penalty,'held='..c.withheld);self.contractOfferCache=nil
-        return (T('Abgerechnet: %.2f EUR (Strafe %.2f EUR)')):format(c.settlement,c.penalty)
+        return T('Abgerechnet: ')..D.num(c.settlement,2)..T(' EUR (Strafe ')..D.num(c.penalty,2)..' EUR)'
     end
     log('CONTRACT_SETTLEMENT_UNCERTAIN',c.id);return T('Abrechnung nicht bestätigt – Diagnose exportieren')
 end

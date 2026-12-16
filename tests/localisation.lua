@@ -31,11 +31,11 @@ for _,lang in ipairs({'de','en'}) do
  local D,U=LEMarketUIData,LEAgrarMarketUI
  if lang=='de' then
   assert(D.num(12345.6,2)=='12.345,60' and D.date(19)=='Okt · Jahr 2')
-  assert(D.title('WHEAT')=='Weizen')
+  assert(D.title('WHEAT')=='Weizen' and D.title('POTATO')=='Kartoffeln' and D.title('WINTERWHEAT')=='Winterweizen' and D.title('STRAW')=='Stroh')
   archive=D.new();D.capture(s,archive)
  else
   assert(D.num(12345.6,2)=='12,345.60' and D.date(19)=='Oct · Year 2')
-  assert(D.title('WHEAT')=='Wheat')
+  assert(D.title('WHEAT')=='Wheat' and D.title('POTATO')=='Potatoes' and D.title('WINTERWHEAT')=='Winter wheat' and D.title('STRAW')=='Straw')
  end
  assert(D.selftest())
  local n;for _,event in ipairs(archive.news) do if event.kind=='event' and event.name=='WHEAT' then n=event;break end end
@@ -46,13 +46,25 @@ for _,lang in ipairs({'de','en'}) do
  if lang=='de' then oldHeadline=article.title else assert(oldHeadline~=article.title) end
  local m={state=s,uiArchive=archive,uiRevision=0,quote=function() return 1000 end,chartRange=function()end,contractOffers=function()return orders end,contractFarm=function()return 1 end,contractCommand=function()return 'OK' end,contractMapMark=function()return true,'OK' end,contractMapIsMarked=function()return false end}
  local u=U.new(m)
- local headings=lang=='de' and {'Regionale Wirtschaftslage','Marktpreis und Fundamentaldaten','Agrarmarkt-Nachrichten','Regionale Landwirtschaft','Industrie & Produktionsketten','Living Economy – Einstellungen','Lieferverträge & Großaufträge'} or {'Regional economy','Market price and fundamentals','Agricultural market news','Regional agriculture','Industry & production chains','Living Economy – Settings','Delivery contracts & wholesale orders'}
+ local headings=lang=='de' and {'Regionale Wirtschaftslage','Marktpreis und Fundamentaldaten','Agrarmarkt-Nachrichten','Regionale Landwirtschaft','Industrie & Produktionsketten','Lieferverträge & Großaufträge','Living Economy – Einstellungen'} or {'Regional economy','Market price and fundamentals','Agricultural market news','Regional agriculture','Industry & production chains','Delivery contracts & wholesale orders','Living Economy – Settings'}
  for i=1,7 do
   rendered={};u.tab=i; U.draw(u);assert(#u.hits>=6 and #rendered>10,'tab '..i);assert(has(headings[i]),'missing tab '..lang..' '..headings[i])
  end
- u.tab=7;u.contractView='offers';u.offerItem=orders[1];u.contractSort='amount';rendered={};U.draw(u)
+ u.tab=6;u.contractView='offers';u.offerItem=orders[1];u.contractSort='amount';rendered={};U.draw(u)
  assert(has(lang=='de' and 'Annahmefrist bis:' or 'Accept by:'))
  assert(has(lang=='de' and 'Markt aktuell:' or 'Current market:'))
+ assert(has(lang=='de' and 'Verträge' or 'Contracts'))
+ assert(has(lang=='de' and 'Meine Verträge' or 'My contracts'))
+ assert(has(lang=='de' and 'Automatik: An' or 'Auto allocation: On'))
+ -- Click internal tabs using the actual hit targets.
+ U.click(u,.105+6*.113+.01,.77);assert(u.tab==7);rendered={};U.draw(u);assert(has(headings[7]))
+ U.click(u,.105+5*.113+.01,.77);assert(u.tab==6)
+ local complete={id=990,farm=1,good='WHEAT',station=savedStation,buyer=savedBuyer,status='completed',kind='procurement',amount=1000,delivered=1000,price=1234.56,market=1000,financial=1,created=s.month,startMonth=s.month,deadline=s.month+1}
+ local contracts=C.init(s);contracts[#contracts+1]=complete
+ u.contractView='own';u.contractItem=complete.id;u.contractPage=0;rendered={};U.draw(u)
+ assert(has(lang=='de' and 'Vertrag abrechnen' or 'Settle contract'))
+ table.remove(contracts)
+ assert(L.buyer('Produktion POTATO Nordtal',D.title)==(lang=='de' and 'Produktion: Kartoffeln Nordtal' or 'Production: Potatoes Nordtal'))
  assert(orders[1].buyer==savedBuyer and orders[1].price==savedPrice and orders[1].station==savedStation)
 end
 assert(L.buyer('Pferdehof Sonnenberg')=='Horse farm Sonnenberg')
@@ -62,3 +74,31 @@ print('PASS: German and English numbers, dates, commodities and archived news re
 print('PASS: diagnostic UI selftest succeeds in both languages')
 print('PASS: all seven tabs render with translated headings in both languages; contract price, IDs, buyer and station unchanged')
 print('PASS: virtual buyer display is translated without changing real station names or stable buyer identities')
+
+-- Actual command return values are rendered in settings and console. These
+-- previously bypassed the locale dictionary in German mode.
+local manager
+function addModEventListener(v)manager=v end
+dofile('scripts/MarketIntegration.lua')
+for _,lang in ipairs({'de','en'}) do
+ g_languageShort=lang
+ manager.state=nil; manager.failed=false
+ local unavailable=manager:balance('off')
+ assert(unavailable==(lang=='de' and 'LEMarket: nicht verfügbar' or 'LEMarket: unavailable'),unavailable)
+ manager.state={enabled=true,live={},goods={}}
+ assert(manager:sales('off')==(lang=='de' and 'LEMarket: Live-Abrechnung zuerst deaktivieren' or 'LEMarket: disable live settlement first'))
+ local prev=manager.watchSales;manager.watchSales=function()end;manager.advanceClock=function()end
+ manager.state.live=nil
+ local reply=manager:sales('on')
+ assert(reply==(lang=='de' and 'LEMarket: Regionale Verkaufswirkung: An' or 'LEMarket: Regional sales impact: On'),reply)
+ manager.state=state()
+ local balance=0
+ g_currentMission={getFarmId=function()return 1 end,isServer=true,addMoney=function(_,v)balance=balance+v end}
+ MoneyType={MISSIONS=1}
+ local c={id=1,farm=1,good='WHEAT',station='Bäckerei Brunner',status='completed',amount=1000,delivered=1000,price=1234.56,withheld=0,financial=1,created=18,deadline=19}
+ local settled=manager:contractSettlement(c)
+ assert(settled==(lang=='de' and 'Abgerechnet: 1.234,56 EUR (Strafe 0,00 EUR)' or 'Settled: 1,234.56 EUR (penalty 0.00 EUR)'),settled)
+ assert(balance==1234.56 and c.status=='settled')
+ manager.state=nil;manager.watchSales=prev
+end
+print('PASS: exact translated contract captions, native internal tab order, fallback commodity/buyer text and real settings feedback in both languages')

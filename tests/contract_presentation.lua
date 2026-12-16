@@ -46,7 +46,7 @@ function renderText(x,y,size,t)rendered[#rendered+1]={x=x,y=y,size=size,t=t,w=ge
 function drawFilledRect(x,y,w,h,...)rects[#rects+1]={x=x,y=y,w=w,h=h,color={...}}end
 function drawLine2D(x,y,X,Y,w,...)lines[#lines+1]={x=x,y=y,X=X,Y=Y,w=w,color={...}}end
 local m={state=s,contractFarm=function()return 1 end,contractOffers=offers,contractCommand=function()return 'OK' end,contractMapMark=function()return true,'OK' end,contractMapIsMarked=function()return false end}
-local u=U.new(m);u.tab=7;u.contractView='offers';u.searchContracts='Kartoffeln';u.offerItem=order;u.contractSort='amount'
+local u=U.new(m);u.tab=6;u.contractView='offers';u.searchContracts='Kartoffeln';u.offerItem=order;u.contractSort='amount'
 local function reset()rendered={};rects={};lines={};u.hits={}end
 local function check()
     local details={}

@@ -57,3 +57,24 @@ bale(4000);near(c.delivered,3000);near(cash,325);near(c.withheld,195);assert(c.s
 local expected=math.floor(3000*c.price/1000*100+.5)/100;assert(m:contractCommand('settle',c.id):find('Abgerechnet'));near(cash,325+expected);m:contractCommand('settle',c.id);near(cash,325+expected)
 assert(c.status=='settled');m:clearContractProbe();assert(st.addFillLevelFromTool==native)
 print('PASS: native priority, alias counter guard, concurrent straw bale delivery, surplus, exact settlement, no double payment, notification deduplication')
+
+-- Expanded fill-type indices must not alias each other at a shared station.
+m.ids={[256]='STRAW',[1023]='WHEAT'}
+for _,id in ipairs({256,1023}) do st.acceptedFillTypes[id]=true;st.totalReceived[id]=0;st.totalPaid[id]=0 end
+local highStraw=assert(C.accept(state,offer('STRAW',2000)))
+local highWheat=assert(C.accept(state,offer('WHEAT',3000)))
+missions={mission('harvestMission',st,1023)}
+m:syncContractProbe()
+local startCash=cash
+bale(1000,256);near(highStraw.delivered,1000);near(highWheat.delivered,0);near(cash,startCash)
+bale(1000,1023);near(highStraw.delivered,1000);near(highWheat.delivered,0);near(cash,startCash+65)
+missions={}
+bale(4000,1023);near(highWheat.delivered,3000);near(highStraw.delivered,1000);near(cash,startCash+130)
+bale(1000,256);near(highStraw.delivered,2000);near(cash,startCash+130)
+assert(highWheat.status=='completed' and highStraw.status=='completed')
+local function settle(c) assert(m:contractCommand('settle',c.id):find('Abgerechnet')) end
+settle(highWheat);settle(highStraw)
+local function fixed(c) return math.floor(c.amount*c.price/1000*100+.5)/100 end
+near(cash,startCash+130+fixed(highWheat)+fixed(highStraw))
+m:clearContractProbe();assert(st.addFillLevelFromTool==native)
+print('PASS: fill type indices 256 and 1023 at one station, native mission priority, no cross-assignment, surplus and exact fixed-price settlement')

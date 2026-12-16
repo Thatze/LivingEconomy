@@ -1,4 +1,4 @@
-# Living Economy v0.5.6.1 — First Public Alpha
+# Living Economy v0.5.6.3 — First Public Alpha
 
 Living Economy brings a dynamic, interconnected agricultural economy to Farming Simulator 25.
 
@@ -11,7 +11,7 @@ Living Economy brings a dynamic, interconnected agricultural economy to Farming 
 - Real map delivery points, automatic contract matching, fixed prices, settlement, penalties, wholesale orders and farm feasibility estimates.
 - Supported multifruit and native recipe discovery.
 - Automatic activation on first use; no console commands required.
-- English and German localisation of menus, news articles, contracts, figures and player-facing messages.
+- English and German localisation of menus, news articles, contracts, settings feedback, commodity fallback labels and player-facing messages. Agricultural Market appears after Prices; Contracts precedes Settings.
 
 ### Download and installation
 
@@ -19,7 +19,7 @@ Download **FS25_LivingEconomy.zip**, put it into your FS25 mods folder without u
 
 ### Before you start
 
-This is a **public alpha for PC singleplayer**, developed for FS25 1.25.1.0. German and English UI are included; the mod follows the FS25 language at startup. Local regression and mock-render tests are encouraging, but savegame backups are strongly recommended. Multiplayer and dedicated servers are not supported in this release.
+This is a **public alpha for PC singleplayer**, targeting FS25 1.26.0.0 (modDesc 117). Previous development builds were tested on 1.25.1.0; actual in-game verification on 1.26.0.0 is still pending. No economy or save schema changes were made. German and English UI are included; the mod follows the FS25 language at startup. Local regression and mock-render tests are encouraging, but savegame backups are strongly recommended. Multiplayer and dedicated servers are not supported in this release.
 
 ### Feedback
 

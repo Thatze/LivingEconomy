@@ -84,6 +84,44 @@ do
 end
 -- Explicit preexisting inactive legacy save: preserve the old core regression
 -- setup separately from the automatic first-installation test above.
+-- The current game supports up to 1023 fill types (since FS25 1.25.1).
+-- Sparse indices must work through discovery, native price hooks and save/load;
+-- canonical names (not the numeric index) are persisted.
+do
+    local info=g_currentMission.missionInfo; local originalDir=info.savegameDirectory
+    info.savegameDirectory='savegameExtendedFillTypes'
+    local originalPrice=st.getEffectiveFillTypePrice
+    f[256]={name='WINTERWHEAT',index=256,showOnPriceTable=true,pricePerLiter=.7}
+    f[1023]={name='RYE',index=1023,showOnPriceTable=true,pricePerLiter=.8}
+    st.acceptedFillTypes[256]=true;st.acceptedFillTypes[1023]=true
+    st.getEffectiveFillTypePrice=function(obj,id)
+        if id==256 or id==511 or id==1023 then return f[id].pricePerLiter,'extended' end
+        return originalPrice(obj,id)
+    end
+    listener:loadMap();listener:update(2000)
+    assert(listener.ready and not listener.failed)
+    eq(listener.ids[256],'WINTERWHEAT');eq(listener.ids[1023],'RYE')
+    local state=listener.state
+    assert(state.goods.WINTERWHEAT and state.goods.RYE)
+    local price,extra=st:getEffectiveFillTypePrice(1023)
+    assert(price>0);eq(extra,'extended')
+    E.record(state.goods.RYE,state.month,777)
+    local seed=state.goods.RYE.seed
+    FSCareerMissionInfo.saveToXMLFile(info);listener:deleteMap()
+    -- Simulate a map/mod load assigning a different index to the same commodity.
+    f[511]=f[1023];f[511].index=511;f[1023]=nil
+    st.acceptedFillTypes[1023]=nil;st.acceptedFillTypes[511]=true
+    listener:loadMap();listener:update(2000)
+    assert(listener.ready and not listener.failed);eq(listener.ids[511],'RYE');eq(listener.ids[1023],nil)
+    eq(listener.state.goods.RYE.seed,seed)
+    eq(listener.state.goods.RYE.history[#listener.state.goods.RYE.history].price,777)
+    assert(st:getEffectiveFillTypePrice(511)>0)
+    listener:deleteMap()
+    f[256]=nil;f[511]=nil;st.acceptedFillTypes[256]=nil;st.acceptedFillTypes[511]=nil
+    st.getEffectiveFillTypePrice=originalPrice;info.savegameDirectory=originalDir
+    print('PASS: sparse fill type indices 256, 511 and 1023; discovery, native price and canonical-name save/reload')
+end
+
 local inactive={['livingEconomy#schema']=1,['livingEconomy#month']=6,['livingEconomy#enabled']=false}
 for i,n in ipairs(E.names) do local k='livingEconomy.good('..(i-1)..')';inactive[k..'#name']=n;inactive[k..'#factor']=1;inactive[k..'#seed']=39217+i*17389 end
 files['savegame4/livingEconomy.xml']=inactive
@@ -418,9 +456,9 @@ function setTextColor(r,g,b,a) tc={r,g,b,a} end
 function setTextBold(v) bold=v end
 function drawLine2D(x,y,x2,y2,t,r,g,b,a) assert(x>=0 and y>=0 and x2<=1.00001 and y2<=1.00001 and t>0); if currentFrame then currentFrame[#currentFrame+1]={'L',x,y,x2,y2,t,r,g,b,a} end end
 function renderText(x,y,size,txt) assert(x>=0 and y>=0 and x<=1 and y<=1 and size>0 and type(txt)=='string'); if currentFrame then currentFrame[#currentFrame+1]={'T',x,y,size,tc[1],tc[2],tc[3],tc[4],bold and 1 or 0,txt:gsub('[\r\n\t]',' ')} end end
-for i=1,6 do ui.tab=i; currentFrame={}; U.draw(ui); frames[i]=currentFrame; assert(#ui.hits>=6 and #currentFrame>30) end
+for _,i in ipairs({1,2,3,4,5,7}) do ui.tab=i; currentFrame={}; U.draw(ui); frames[i]=currentFrame; assert(#ui.hits>=6 and #currentFrame>30) end
 currentFrame=nil; ui.tab=1; U.draw(ui); assert(U.click(ui,.105+.133+.01,.77)); eq(ui.tab,2); U.draw(ui); U.click(ui,.345,.55); eq(ui.range,3); eq(mock.range,3); U.draw(ui); U.click(ui,.84,.55); eq(ui.showForecast,false)
-ui.tab=3; U.draw(ui); U.click(ui,.105+.13*3+.01,.66); eq(ui.filter,'rumor'); ui.tab=6; U.draw(ui); U.click(ui,.77,.655); eq(mock.state.enabled,false); U.draw(ui); U.click(ui,.77,.655); eq(mock.state.enabled,true)
+ui.tab=3; U.draw(ui); U.click(ui,.105+.13*3+.01,.66); eq(ui.filter,'rumor'); ui.tab=7; U.draw(ui); U.click(ui,.77,.655); eq(mock.state.enabled,false); U.draw(ui); U.click(ui,.77,.655); eq(mock.state.enabled,true)
 -- Save primitive traces outside the ZIP for a layout review if requested by the developer.
 if os.getenv('LE_UI_TRACE') then for i,f in ipairs(frames) do local out=assert(io.open(os.getenv('LE_UI_TRACE')..'/ui'..i..'.tsv','w')); for _,r in ipairs(f) do for j,v in ipairs(r) do if j>1 then out:write('\t') end; out:write(tostring(v)) end; out:write('\n') end; out:close() end end
 print('PASS: all six Agrarmarkt render paths, chart ranges, forecast switch, news filters, settings callbacks and hit testing')
@@ -449,26 +487,47 @@ function pg:updatePageMapping() end
 function pg:getPageIdByElement(f) for i,v in ipairs(self.elements) do if v==f then return i end end end
 function pg:getPageMappingIndex(id) return id end
 local menu={pageStatistics=p,pagingElement=pg,pageFrames={},pageSelector={setState=function(a,v) a.state=v end},predicates={}}
-function menu:registerPage(f,_,predicate) self.pageFrames[#self.pageFrames+1]=f; self.predicates[f]=predicate; f:setVisible(false) end
+function menu:registerPage(f,pos,predicate) table.insert(self.pageFrames,pos or #self.pageFrames+1,f); self.predicates[f]=predicate; self.lastRegistered=f; f:setVisible(false) end
 function menu:addPageTab(f,path,uv) assert(path=='./gui/marketIcon.dds' and uv[3]==64); if self.failTab then error('mock tab registration failure') end end
-function menu:unregisterPage() local f=table.remove(self.pageFrames); self.predicates[f]=nil end
+function menu:unregisterPage() local f=self.lastRegistered; for i,v in ipairs(self.pageFrames) do if v==f then table.remove(self.pageFrames,i);break end end; self.predicates[f]=nil end
 function menu:rebuildTabList() end
 function menu:updatePages() end
 p.mouseEvent=function() return false end; local oldMouse=p.mouseEvent
-g_inGameMenu=menu; listener:loadMap(); listener:update(2000); assert(listener.marketPageReady); eq(#menu.pageFrames,1); eq(#pg.pages,1); eq(pg.pages[1].title,'Agrarmarkt')
+-- A nonempty native menu reproduces the real insertion position and keeps
+-- native page ordering and the selected Settings page intact.
+do
+local mapPage,settingsPage,helpPage={name='map'},{name='settings'},{name='help'}
+menu.pageSettings=settingsPage;menu.pageHelpLine=helpPage
+local function resetNativePages()
+    menu.pageFrames={mapPage,p,settingsPage,helpPage}
+    pg.elements={};pg.pages={}
+    for _,v in ipairs(menu.pageFrames) do pg:addElement(v) end
+    pg.currentPageIndex=3;pg.currentPageMappingIndex=3
+end
+resetNativePages()
+g_inGameMenu=menu; listener:loadMap(); listener:update(2000); assert(listener.marketPageReady)
+eq(#menu.pageFrames,5);eq(#pg.pages,5);eq(pg.pages[3].title,'Agrarmarkt')
+local function checkPageOrder(frame)
+    local expected={mapPage,p,frame,settingsPage,helpPage}
+    for i,v in ipairs(expected) do eq(menu.pageFrames[i],v);eq(pg.pages[i].element,v);eq(pg.elements[i],v) end
+end
+checkPageOrder(listener.marketFrame);eq(pg.currentPageIndex,4);eq(pg.currentPageMappingIndex,4)
+
 commands.leMarketTest('legacy'); p.productList.selectedIndex=1; p.productList.selectedSectionIndex=1; p:updateFluctuations(); assert(listener.visual.graph.forecast)
 local strings={}; function renderText(x,y,size,txt) strings[#strings+1]=txt end
 p:draw(); local seen={}; for _,v in ipairs(strings) do seen[v]=true; assert(not v:find('KI Vormonat',1,true) and not v:find('Erfasste Stationsverkäufe',1,true)) end
 assert(seen['Agrarmarkt >']); local hits=listener.priceHits.hits; local h=hits[4]; assert(p:mouseEvent(h.x+.001,h.y+.001,false,true,1,false)); eq(listener.priceForecastHidden,true); listener:quote('WHEAT'); assert(not listener.visual.graph.forecast)
-p:draw(); h=listener.priceHits.hits[5]; assert(p:mouseEvent(h.x+.001,h.y+.001,false,true,1,false)); eq(menu.pageSelector.state,1); eq(listener.marketFrame.ui.tab,2)
+p:draw(); h=listener.priceHits.hits[5]; assert(p:mouseEvent(h.x+.001,h.y+.001,false,true,1,false)); eq(menu.pageSelector.state,3); eq(listener.marketFrame.ui.tab,2)
 local frame=listener.marketFrame; frame:setVisible(true); frame:onFrameOpen(); frame:draw(); assert(not frame.leDrawFailed); assert(frame.buttons and #frame.buttons==4)
 local oldFocus=frame.ui.focus; frame.buttons[2].callback(); assert(frame.ui.focus~=oldFocus)
-FSCareerMissionInfo.saveToXMLFile(g_currentMission.missionInfo); local savedArchive=listener.uiArchive; listener:deleteMap(); eq(p.mouseEvent,oldMouse); assert(not menu.predicates[frame]()); listener:loadMap(); listener:update(2000); eq(#menu.pageFrames,1); eq(listener.marketFrame,frame); assert(menu.predicates[frame]()); eq(#listener.uiArchive.areas,#savedArchive.areas); listener:deleteMap()
+FSCareerMissionInfo.saveToXMLFile(g_currentMission.missionInfo); local savedArchive=listener.uiArchive; listener:deleteMap(); eq(p.mouseEvent,oldMouse); assert(not menu.predicates[frame]()); listener:loadMap(); listener:update(2000); eq(#menu.pageFrames,5);checkPageOrder(frame); eq(listener.marketFrame,frame); assert(menu.predicates[frame]()); eq(#listener.uiArchive.areas,#savedArchive.areas); listener:deleteMap()
 -- failed append does not leave a dangling menu entry or affect prices
-menu.leAgrarMarketFrame=nil; menu.pageFrames={}; pg.elements={}; pg.pages={}; menu.predicates={}; menu.failTab=true
-listener:loadMap(); listener:update(2000); assert(not listener.failed and not listener.marketPageReady); eq(#menu.pageFrames,0); eq(#pg.pages,0); listener:deleteMap()
+menu.leAgrarMarketFrame=nil; resetNativePages(); menu.predicates={}; menu.failTab=true
+listener:loadMap(); listener:update(2000); assert(not listener.failed and not listener.marketPageReady); eq(#menu.pageFrames,4); eq(#pg.pages,4);eq(menu.pageFrames[3],settingsPage);eq(pg.pages[3].element,settingsPage); listener:deleteMap()
 renderText=nativeText; drawLine2D=nativeDraw
 print('PASS: native Agrarmarkt registration, controller actions, compact native price chart, forecast toggle, menu jump, save/reload rebind and safe fallback (mock engine)')
+print('PASS: native page placed after Prices, before Settings, other pages and registration failure rollback preserved')
+end
 
 -- Editorial news facts are immutable, old entries remain readable, and the
 -- combined in-game data test covers event priority, price movers and drivers.
@@ -605,7 +664,7 @@ print(('PASS: event cadence: %d confirmed events / 7200 months; %d quiet six-mon
 -- Export actual integration logs through mocked native XML; no save or time change.
 function getUserProfileAppPath() return 'profile/' end
 menu.failTab=false; menu.leAgrarMarketFrame=nil; menu.pageFrames={}; pg.elements={}; pg.pages={}; menu.predicates={}
-listener:loadMap(); listener:update(2000); assert(listener.state and not listener.failed); local s=listener.state; local before=s.month; local saved=files['savegame4/livingEconomy.xml']; local result=commands.leMarketTest('report'); assert(result:find('Testbericht gespeichert',1,true)); local x=files['profile/LivingEconomy_Testbericht.xml']; assert(x);eq(x['livingEconomyReport#version'],'0.5.6.1');eq(x['livingEconomyReport#month'],before);assert(x['livingEconomyReport#entries']>10);local first=x['livingEconomyReport.entry(0)#text'];assert(first:find('LOAD',1,true));assert(commands.leMarketUI('search','Weizen'));eq(listener.marketFrame.ui.searchMarket,'Weizen');assert(commands.leMarketUI('industry','Käse'));eq(listener.marketFrame.ui.searchIndustry,'Käse');commands.leMarketExport();local y=files['profile/LivingEconomy_Testbericht.xml'];assert(y['livingEconomyReport#entries']>x['livingEconomyReport#entries']);eq(y['livingEconomyReport.entry(0)#text'],first);eq(s.month,before);eq(files['savegame4/livingEconomy.xml'],saved);listener:deleteMap();getUserProfileAppPath=nil
+listener:loadMap(); listener:update(2000); assert(listener.state and not listener.failed); local s=listener.state; local before=s.month; local saved=files['savegame4/livingEconomy.xml']; local result=commands.leMarketTest('report'); assert(result:find('Testbericht gespeichert',1,true)); local x=files['profile/LivingEconomy_Testbericht.xml']; assert(x);eq(x['livingEconomyReport#version'],'0.5.6.3');eq(x['livingEconomyReport#month'],before);assert(x['livingEconomyReport#entries']>10);local first=x['livingEconomyReport.entry(0)#text'];assert(first:find('LOAD',1,true));assert(commands.leMarketUI('search','Weizen'));eq(listener.marketFrame.ui.searchMarket,'Weizen');assert(commands.leMarketUI('industry','Käse'));eq(listener.marketFrame.ui.searchIndustry,'Käse');commands.leMarketExport();local y=files['profile/LivingEconomy_Testbericht.xml'];assert(y['livingEconomyReport#entries']>x['livingEconomyReport#entries']);eq(y['livingEconomyReport.entry(0)#text'],first);eq(s.month,before);eq(files['savegame4/livingEconomy.xml'],saved);listener:deleteMap();getUserProfileAppPath=nil
 print('PASS: combined live diagnostic XML export, session retention, repeat export, console search fallback and no savegame writes (mock)')
 end)()
 

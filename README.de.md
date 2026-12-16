@@ -1,6 +1,6 @@
-# Living Economy – v0.5.6.1 (erste öffentliche Alpha)
+# Living Economy – v0.5.6.3 (erste öffentliche Alpha)
 
-Wirtschaftserweiterung für den Landwirtschafts-Simulator 25. Entwickelt für LS25 1.25.1.0 (modDesc 116), PC-Einzelspieler. Erste öffentliche Alpha; ausschließlich auf gesicherten Testspielständen verwenden. Keine allgemeine ModHub-, Multiplayer- oder Modkompatibilitätsfreigabe. [English](README.md).
+Wirtschaftserweiterung für den Landwirtschafts-Simulator 25. Ausgerichtet auf LS25 1.26.0.0 (modDesc 117; veröffentlicht am 8. Dezember 2026), PC-Einzelspieler. Die bisherige Spielabnahme erfolgte mit älteren Entwicklungsständen unter 1.25.1.0; der Ingame-Test unter 1.26.0.0 steht noch aus. Erste öffentliche Alpha; ausschließlich auf gesicherten Testspielständen verwenden. Keine allgemeine ModHub-, Multiplayer- oder Modkompatibilitätsfreigabe. [English](README.md).
 
 ## Was macht Living Economy?
 
@@ -86,7 +86,13 @@ Die Abgabestellen sind tatsächliche Verkaufsstationen der Karte, die die Ware a
 - Ein Handelsauftrag geht in das zentrale regionale Handelslager, Direktverbrauch bzw. Industrie in getrennte regionale virtuelle Vorratspools. Diese decken bestehenden simulierten Verbrauch bzw. bestehenden Rezeptbedarf zuerst und beeinflussen dadurch indirekt Handelsnachfrage. Die direkte Menge wird **nicht auch** als Handelszufluss verbucht. Unverbrauchte Direktvorräte bleiben erhalten. Verbraucher- und Industriepools sind nach Ware aggregiert, nicht einzelne reale oder individuell simulierte Unternehmen. Bei reinen Preisindexwaren ohne physisches Modell bleibt die Zuordnung vertraglich; es entsteht kein fiktiver physischer Lagerbestand.
 - Bei Kündigung oder Fristablauf: Vergütung gelieferter Menge abzüglich 10 % des Festwerts der Restmenge (Straffreiheit bei bestätigten technischen Abweichungen). Native LS25-Verträge werden bei möglicher Konkurrenz konservativ priorisiert. Eine Überschussmenge aus derselben konkurrierenden Missionstransaktion wird nicht automatisch umgelegt.
 
+## Menü und Sprache
+
+Der Agrarmarkt steht direkt nach der Preisübersicht (alternativ vor den Einstellungen). Im Agrarmarkt stehen Verträge vor Einstellungen. Alle mod-eigenen Spielertexte folgen beim Spielstart der gewählten Sprache Deutsch oder Englisch; technische Log-Kennungen, Dateinamen und echte Kartennamen bleiben unverändert.
+
 ## Bekannte Einschränkungen
+
+- Benötigt LS25 1.26.0.0 bzw. eine neuere Version, die modDesc 117 akzeptiert. Hohe FillType-Indizes bis 1023 wurden in Lua-Integrationstests mit nachgebildeten Spiel-APIs geprüft, nicht in der aktuellen GIANTS-Engine.
 
 - Neue native Verkaufs-, Vertrags-, Geld- und Kartenmarkierungspfade sind nicht vollständig in der GIANTS-Engine abgenommen. Insbesondere HUD-Auszahlung, Ballen, Paletten, Spezialverkaufswege und zusätzliche Vertragsmods benötigen reale Spieltests.
 - Illschwang und eine umfangreiche Modliste waren Teil der bisherigen Entwicklung; das ist keine pauschale Kompatibilitätsfreigabe für diese Kombination oder andere Karten.

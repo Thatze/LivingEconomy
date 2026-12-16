@@ -35,7 +35,7 @@ assert(m:contractCommand('accept',2):find('Kartenmarkierung gesetzt',1,true));lo
 assert(m:contractCommand('accept',3):find('Vertrag angenommen',1,true));assert(LEMarketContracts.find(s,m.contractSelected).good=='WHEAT' and mission.currentMapTargetHotspot==b)
 print('PASS: automatic acceptance marker, missing hotspot never prevents contract acceptance')
 local U=LEAgrarMarketUI;function setTextColor()end;function setTextBold()end;function renderText()end;function drawFilledRect()end;function drawLine2D()end
-local u=U.new(m);u.tab=7;u.contractView='own';u.contractItem=c.id
+local u=U.new(m);u.tab=6;u.contractView='own';u.contractItem=c.id
 for _,view in ipairs({'own','offers'}) do
     u.contractView=view;u.offerItem=o;u.hits={};U.contracts(u,s)
     local hit;for i,a in ipairs(u.hits) do if a.x==.65 and a.y==.145 then hit=a end;for j=i+1,#u.hits do local b=u.hits[j];assert(not(math.min(a.x+a.w,b.x+b.w)-math.max(a.x,b.x)>1e-8 and math.min(a.y+a.h,b.y+b.h)-math.max(a.y,b.y)>1e-8),'overlap') end end

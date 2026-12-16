@@ -71,7 +71,7 @@ print('PASS: closed/active invoices, legacy non-financial migration, virtual fro
 -- UI hitboxes across all 3 views. No real engine graphics required.
 local manager={state=s,contractOffers=function()return offers end,contractFarm=function()return 1 end,contractCommand=function()return 'test' end}
 function setTextColor()end;function setTextBold()end;function renderText()end;function drawFilledRect()end;function drawLine2D()end
-local u=U.new(manager);u.tab=7
+local u=U.new(manager);u.tab=6
 for _,view in ipairs({'offers','own','virtual'}) do u.contractView=view;u.hits={};U.contracts(u,s);for i,a in ipairs(u.hits) do for j=i+1,#u.hits do local b=u.hits[j];assert(not (math.min(a.x+a.w,b.x+b.w)-math.max(a.x,b.x)>1e-8 and math.min(a.y+a.h,b.y+b.h)-math.max(a.y,b.y)>1e-8),'overlapping click targets '..view) end end end
 print('PASS: offer, own and virtual UI click regions')
 -- A 120-month paired simulation: virtual contracts are a classification of real

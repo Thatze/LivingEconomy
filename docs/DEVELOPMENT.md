@@ -25,6 +25,8 @@ The regression runner checks each suite, writes transient logs to `test-output/`
 
 The builder produces `dist/FS25_LivingEconomy.zip`, with the mod descriptor at the ZIP root and an explicit allowlist of runtime files. It verifies packaging integrity, the referenced source paths and the multiplayer descriptor. It excludes tests, old development reports, local logs, saves and repository metadata from the playable mod.
 
+The release targets FS25 1.26.0.0 (modDesc 117); [official game patch notes](https://www.farming-simulator.com/changelogs/fs25.php). The suite includes sparse fill type indices up to 1023, introduced by game patch 1.25.1.0.
+
 The offline suites use mocked game APIs where needed. They do not replace testing inside FS25.
 
 ## Release procedure
@@ -32,7 +34,7 @@ The offline suites use mocked game APIs where needed. They do not replace testin
 1. Update `modDesc.xml` and the version constant in `MarketIntegration.lua`; update the version assertion in `tests/test.lua` and public documentation.
 2. Run the full regression suite; build the mod.
 3. Test on a backed-up singleplayer save: fresh activation, old-save update, contract delivery and settlement, regular sales, save/reload and logs. Verify native missions retain priority.
-4. Create a Git tag for the matching source (e.g. `v0.5.6.1`); attach the unmodified `dist/FS25_LivingEconomy.zip` to the matching GitHub release. The source must correspond to the distributed ZIP.
+4. Create a Git tag for the matching source (e.g. `v0.5.6.3`); attach the unmodified `dist/FS25_LivingEconomy.zip` to the matching GitHub release. The source must correspond to the distributed ZIP.
 5. Update the changelog and document limitations. Do not publish private diagnostics or player saves.
 
 ## Diagnostics
