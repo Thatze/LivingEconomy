@@ -25,6 +25,7 @@ Living Economy adds a simulated agricultural economy to Farming Simulator 25. Ra
 The virtual economy is a model: it does not spawn autonomous tractors or physically alter real fields, animals or player-owned production recipes. Stock flows are modelled for supported commodities; other eligible commodities may use a price index instead.
 <img width="2175" height="1153" alt="image" src="https://github.com/user-attachments/assets/abfbc430-69cc-4e14-a471-7e64d21a7fc7" />
 <img width="2206" height="1136" alt="image" src="https://github.com/user-attachments/assets/c45b43ec-c841-41ed-837c-ea83fcf6d044" />
+<img width="2188" height="1205" alt="image" src="https://github.com/user-attachments/assets/08963cfe-f13f-44af-9e58-f6d09ddcf962" />
 
 ## Install
 
