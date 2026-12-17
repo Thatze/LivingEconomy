@@ -9,7 +9,7 @@ local L=LELiveMarket
 local C=LEMarketContracts
 local D,U=LEMarketUIData,LEAgrarMarketUI
 local M={}
-local VERSION='0.5.6.3'
+local VERSION='0.5.6.4'
 local unpackValues=table.unpack or unpack
 local function pack(...) return {n=select('#',...),...} end
 LEMarketDiagnostics={lines={},dropped=0}
@@ -513,7 +513,7 @@ function M:drawHistory(p)
     local german=Locale.isGerman()
     local second=wide and (x+w*.57) or left
     local quote=a.name and self.quotes[a.name]
-    local headline=quote and string.format(german and 'Marktmittel aktuell (%d Stationen): %.0f EUR / 1.000 l' or 'Current market mean (%d stations): %.0f EUR / 1,000 l',self.quoteCounts[a.name] or 0,quote) or (german and 'Marktpreis aktuell: nicht verfuegbar' or 'Current market price: unavailable')
+    local headline=quote and string.format(german and 'Marktmittel aktuell (%d Stationen): %s' or 'Current market mean (%d stations): %s',self.quoteCounts[a.name] or 0,Locale.money(quote)..Locale.volumeUnit()) or (german and 'Marktpreis aktuell: nicht verfuegbar' or 'Current market price: unavailable')
     if compact then
         local german=Locale.isGerman()
         textAt(left,y+h*.95,.014,headline)
@@ -521,7 +521,7 @@ function M:drawHistory(p)
         if change then textAt(left,y+h*.895,.012,string.format(german and '%+.1f %% zum Vormonat (Stichprobe)' or '%+.1f %% vs previous month (sample)',change),change>0 and .65 or .93,change>0 and .83 or .43,change>0 and .27 or .37) end
         if outlook then local f=graph.forecast[#graph.forecast]; local pct=(f.price/graph.currentPrice-1)*100; local direction=math.abs(pct)<3 and (german and 'stabil' or 'stable') or pct>0 and (german and 'steigend' or 'rising') or (german and 'fallend' or 'falling')
             textAt(x+w*.57,y+h*.95,.014,(german and 'Ausblick +6 M.: ' or 'Outlook +6m: ')..direction,.91,.70,.34)
-            textAt(x+w*.57,y+h*.895,.011,string.format(T('Modellband: %.0f–%.0f EUR'),f.low,f.high),.91,.70,.34)
+            textAt(x+w*.57,y+h*.895,.011,T('Modellband: ')..Locale.moneyRange(f.low,f.high),.91,.70,.34)
         end
         self.priceHits={hits={},focus=0}; local hits=self.priceHits
         if self.priceMouseHook then
@@ -569,7 +569,7 @@ function M:drawHistory(p)
         local direction=math.abs(pct)<3 and (german and 'stabil' or 'stable') or pct>0 and (german and 'steigend' or 'rising') or (german and 'fallend' or 'falling')
         if wide then
             textAt(second,y+h*.95,.014,string.format(german and 'Ausblick +6 M.: %s' or 'Outlook +6m: %s',direction),.9,.70,.34)
-            textAt(second,y+h*.895,.0105,string.format(german and 'Modellband: %.0f-%.0f EUR' or 'model band: %.0f-%.0f EUR',last.low,last.high),.9,.70,.34)
+            textAt(second,y+h*.895,.0105,T('Modellband: ')..Locale.moneyRange(last.low,last.high),.9,.70,.34)
             local coverage=W.coverage(self.state,a.name)
             textAt(second,y+h*.845,.0095,W.news(self.state,a.name,german) or '',.9,.70,.34)
             if coverage and last.coverage then
@@ -579,14 +579,14 @@ function M:drawHistory(p)
                 textAt(second,y+h*.645,.0095,label,.9,.70,.34)
             end
         else
-            textAt(left,y+h*0.495,0.0105,string.format(german and 'Ausblick +6 M.: %s | %.0f-%.0f EUR (Modellband)' or 'Outlook +6m: %s | %.0f-%.0f EUR (model band)',direction,last.low,last.high),.9,.70,.34)
+            textAt(left,y+h*0.495,0.0105,string.format(german and 'Ausblick +6 M.: %s | %s (Modellband)' or 'Outlook +6m: %s | %s (model band)',direction,Locale.moneyRange(last.low,last.high)),.9,.70,.34)
             textAt(left,y+h*0.445,0.0105,W.news(self.state,a.name,german) or '',.9,.70,.34)
         end
     elseif world and good then textAt(left,y+h*0.495,0.0105,W.news(self.state,a.name,german) or '',.9,.70,.34) end
     end
     for i=0,4 do
         local yy=bottom+i*height/4; drawLine2D(left,yy,right,yy,line*0.5,0.7,0.7,0.7,0.25)
-        textAt(x+w*0.005,yy,0.011,string.format('%.0f',graph.low+(graph.high-graph.low)*i/4))
+        textAt(x+w*0.005,yy,0.011,Locale.money(graph.low+(graph.high-graph.low)*i/4,0,false))
     end
     local months=german and {'Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez','Jan','Feb'} or {'Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb'}
     local span=math.max(1,graph.last-graph.first)
@@ -606,7 +606,7 @@ function M:drawHistory(p)
     end
     if prev and not outlook then
         local q=graph.points[#graph.points]
-        textAt(math.min(prev.x-0.015,right-0.018),math.min(prev.y+0.013,top+0.005),0.013,string.format('%.0f',q.price),0.65,0.83,0.27)
+        textAt(math.min(prev.x-0.015,right-0.018),math.min(prev.y+0.013,top+0.005),0.013,Locale.money(q.price,0,false),0.65,0.83,0.27)
     end
     if outlook then
         local function px(m) return left+(m-graph.first)/span*width end
@@ -619,7 +619,7 @@ function M:drawHistory(p)
         for k=0,15,2 do drawLine2D(px0,bottom+height*k/16,px0,bottom+height*(k+1)/16,line*.7,.9,.9,.9,.5) end
         if prev and prev.month==self.state.month then drawLine2D(px0,prev.y,px0,py(q0.price),line*.8,.65,.83,.27,.5) end
         drawLine2D(px0-line*2,py(q0.price),px0+line*2,py(q0.price),line*3,.65,.83,.27,1)
-        textAt(math.max(left,px0-.03),math.min(py(q0.price)+.013,top+.005),.013,string.format('%.0f',q0.price),.65,.83,.27)
+        textAt(math.max(left,px0-.03),math.min(py(q0.price)+.013,top+.005),.013,Locale.money(q0.price,0,false),.65,.83,.27)
         -- Draw a translucent uncertainty band with the already verified line
         -- renderer, rather than depending on a new texture/overlay API. Subdivide
         -- each trapezoid into adjacent vertical strips; exact visual alpha on
@@ -662,7 +662,7 @@ function M:installChart()
                 local h=g and g.history[#g.history]
                 local german=Locale.isGerman()
                 local msg=german and 'Living Economy: Historie wird erfasst (keine Saisonprognose).' or 'Living Economy: recording history (no seasonal forecast).'
-                if h then msg=string.format(german and 'Living Economy: Letzte Messung %.0f EUR / 1000 l | %d Monatswerte' or 'Living Economy: Last sample %.0f EUR / 1000 l | %d monthly samples',h.price,#g.history) end
+                if h then msg=string.format(german and 'Living Economy: Letzte Messung %s | %d Monatswerte' or 'Living Economy: Last sample %s | %d monthly samples',Locale.money(h.price)..Locale.volumeUnit(),#g.history) end
                 local graph=g and LEMarketChart.layout(g.history,M.state.month,M.state.forecastEnabled and not M.priceForecastHidden and W.forecast(M.state,name,M.quotes[name]) or nil,M.quotes[name],M.chartMonths)
                 if graph and canDraw(obj) and M.drawHook and not M.drawFailed then
                     M.visual.graph=graph; M.visual.axes={}
@@ -1398,7 +1398,7 @@ function M:contractSettlement(c)
     local mission=g_currentMission;if not mission or mission.isServer==false or type(mission.addMoney)~='function' or not MoneyType or not (MoneyType.MISSIONS or MoneyType.SOLD_PRODUCTS or MoneyType.HARVEST_INCOME) then return T('Geldschnittstelle nicht verfügbar') end
     if C.settle(self.state,c,function(net,farm)return self:contractBook(net,farm) end) then
         log('CONTRACT_SETTLED',c.id,c.good,'net='..c.settlement,'penalty='..c.penalty,'held='..c.withheld);self.contractOfferCache=nil
-        return T('Abgerechnet: ')..D.num(c.settlement,2)..T(' EUR (Strafe ')..D.num(c.penalty,2)..' EUR)'
+        return T('Abgerechnet: ')..Locale.money(c.settlement,2)..T(' (Strafe ')..Locale.money(c.penalty,2)..')'
     end
     log('CONTRACT_SETTLEMENT_UNCERTAIN',c.id);return T('Abrechnung nicht bestätigt – Diagnose exportieren')
 end

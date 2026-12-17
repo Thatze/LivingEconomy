@@ -382,7 +382,7 @@ function D.analysisOutlook(s,name,f,p)
     elseif s.balanceEnabled and z.pressure and math.abs(z.pressure-E.pressure(s.goods[name]))>.025 then
         parts[#parts+1]=T('Die erwartete Angebots- und Lagerlage wirkt ')..(z.pressure>E.pressure(s.goods[name]) and T('preisstützend.') or T('preisdämpfend.'))
     end
-    parts[#parts+1]=T('Der mittlere Preisausblick in ')..horizon..T(' Monaten liegt bei ')..D.num(z.price)..' € ('..string.format('%+.1f %%',delta)..').'
+    parts[#parts+1]=T('Der mittlere Preisausblick in ')..horizon..T(' Monaten liegt bei ')..Locale.money(z.price)..' ('..string.format('%+.1f %%',delta)..').'
     local harvest=W.harvestDistance(s,name)
     if harvest and harvest<=horizon then parts[#parts+1]=harvest==0 and T('Das Erntefenster ist bereits geöffnet.') or T('Eine Ernte wird innerhalb des Ausblicks erwartet.') end
     if delta>3 then parts[#parts+1]=T('Wer verkaufsfähige Vorräte hat, kann eine spätere Vermarktung prüfen; Lagerkosten und Preisrisiken bleiben.')

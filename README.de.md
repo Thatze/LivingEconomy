@@ -1,6 +1,6 @@
-# Living Economy – v0.5.6.3 (erste öffentliche Alpha)
+# Living Economy – v0.5.6.4 (erste öffentliche Alpha)
 
-Wirtschaftserweiterung für den Landwirtschafts-Simulator 25. Ausgerichtet auf LS25 1.26.0.0 (modDesc 117; veröffentlicht am 8. Dezember 2026), PC-Einzelspieler. Die bisherige Spielabnahme erfolgte mit älteren Entwicklungsständen unter 1.25.1.0; der Ingame-Test unter 1.26.0.0 steht noch aus. Erste öffentliche Alpha; ausschließlich auf gesicherten Testspielständen verwenden. Keine allgemeine ModHub-, Multiplayer- oder Modkompatibilitätsfreigabe. [English](README.md).
+Wirtschaftserweiterung für den Landwirtschafts-Simulator 25. Ausgerichtet auf LS25 1.25.1.0 und 1.26.0.0 (modDesc 116), PC-Einzelspieler. Die bisherige Spielabnahme erfolgte mit älteren Entwicklungsständen unter 1.25.1.0; der Ingame-Test unter 1.26.0.0 steht noch aus. Die Währung folgt automatisch der Spieleinstellung (Euro, US-Dollar oder Pfund). Werte der Simulation und tatsächliche Buchungen bleiben unverändert. Erste öffentliche Alpha; ausschließlich auf gesicherten Testspielständen verwenden. Keine allgemeine ModHub-, Multiplayer- oder Modkompatibilitätsfreigabe. [English](README.md).
 
 ## Was macht Living Economy?
 
@@ -92,7 +92,7 @@ Der Agrarmarkt steht direkt nach der Preisübersicht (alternativ vor den Einstel
 
 ## Bekannte Einschränkungen
 
-- Benötigt LS25 1.26.0.0 bzw. eine neuere Version, die modDesc 117 akzeptiert. Hohe FillType-Indizes bis 1023 wurden in Lua-Integrationstests mit nachgebildeten Spiel-APIs geprüft, nicht in der aktuellen GIANTS-Engine.
+- Ausgerichtet auf LS25 1.25.1.0 und 1.26.0.0 (modDesc 116). Hohe FillType-Indizes bis 1023 wurden in Lua-Integrationstests mit nachgebildeten Spiel-APIs geprüft, nicht in der aktuellen GIANTS-Engine.
 
 - Neue native Verkaufs-, Vertrags-, Geld- und Kartenmarkierungspfade sind nicht vollständig in der GIANTS-Engine abgenommen. Insbesondere HUD-Auszahlung, Ballen, Paletten, Spezialverkaufswege und zusätzliche Vertragsmods benötigen reale Spieltests.
 - Illschwang und eine umfangreiche Modliste waren Teil der bisherigen Entwicklung; das ist keine pauschale Kompatibilitätsfreigabe für diese Kombination oder andere Karten.

@@ -44,7 +44,7 @@ function C.salesLines(state,name,german)
     local g=state.goods[name]
     if not g then return nil end
     local function qty(v) return grouped(v,0,german)..' l' end
-    local function money(v) return grouped(v,2,german)..' EUR' end
+    local function money(v) return LEMarketLocale.money(v,2) end
     local function points(v) return '+'..grouped(v*100,2,german)..' Pp.' end
     local current=(german and 'Erfasste Stationsverkäufe: ' or 'Observed station sales: ')..qty(g.sold)..' | '..money(g.paid)
     local previous=(german and 'Vormonat: ' or 'Previous month: ')..qty(g.lastSold)..' | '..money(g.lastPaid)

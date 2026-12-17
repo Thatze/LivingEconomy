@@ -241,7 +241,7 @@ local function plot(x,y,w,h,graph,s,range)
     local l,r,b,t=x+.049,x+w-.012,y+.042,y+h-.025; local width,height=r-l,t-b
     local function px(m) return l+(m-graph.first)/math.max(1,graph.last-graph.first)*width end
     local function py(v) return b+(v-graph.low)/(graph.high-graph.low)*height end
-    for i=0,4 do local yy=b+i*height/4; line(l,yy,r,yy,{.65,.68,.65,.25},.0007); text(x+.005,yy-.004,.011,D.num(graph.low+(graph.high-graph.low)*i/4),'muted') end
+    for i=0,4 do local yy=b+i*height/4; line(l,yy,r,yy,{.65,.68,.65,.25},.0007); text(x+.005,yy-.004,.011,Locale.money(graph.low+(graph.high-graph.low)*i/4,0,false),'muted') end
     for m=graph.first,graph.last do
         local xx=px(m); line(xx,b,xx,t,{.65,.68,.65,.13},.0006)
         if m==s.month or m==graph.last or (m<s.month and (s.month-m)%historyStep==0) or (m>s.month and (m-s.month)%futureStep==0) then
@@ -317,8 +317,8 @@ function U.markets(u,s)
     U.button(u,.465,.687,.12,.032,g.watch==1 and T('Beobachtet') or T('Beobachten'),function() g.watch=g.watch==1 and 0 or 1 end,g.watch==1)
     U.button(u,.593,.687,.119,.032,u.planning and T('Zur Marktlage') or T('Planung'),function() u.planning=not u.planning;u.flowDetail=false end,u.planning)
     U.button(u,.72,.687,.175,.032,u.flowDetail and T('Zur Marktlage') or T('Warenbilanz öffnen'),function() u.flowDetail=not u.flowDetail;u.planning=false;if u.flowDetail and u.flowLive==nil and s.live and s.live.rows[n] then u.flowLive=true end end,u.flowDetail)
-    metric(.342,.583,.265,T('Aktueller Marktpreis · €/1.000 l'),number(p,0,' €'),'white',currentChange and string.format(T('%+.1f %% zur Vormonatsstichprobe'),currentChange) or T('Keine Vormonatsstichprobe'),changeColor(currentChange))
-    metric(.619,.583,.276,T('Ausblick · ')..horizon..T(' Monate'),label,f and changeColor(v and math.abs(v)>=3 and v or 0) or 'muted',f and (D.num(f[#f].low)..'–'..D.num(f[#f].high)..T(' € (Modellband)')) or T('Keine Prognose'))
+    metric(.342,.583,.265,T('Aktueller Marktpreis · ')..Locale.priceUnit(),Locale.money(p),'white',currentChange and string.format(T('%+.1f %% zur Vormonatsstichprobe'),currentChange) or T('Keine Vormonatsstichprobe'),changeColor(currentChange))
+    metric(.619,.583,.276,T('Ausblick · ')..horizon..T(' Monate'),label,f and changeColor(v and math.abs(v)>=3 and v or 0) or 'muted',f and (Locale.moneyRange(f[#f].low,f[#f].high)..T(' (Modellband)')) or T('Keine Prognose'))
     if u.planning then U.planning(u,s,n,g,p,f,horizon);return end
     if u.flowDetail then
         local live=s.live and s.live.rows[n]
@@ -404,9 +404,9 @@ function U.markets(u,s)
     if live then rows={{T('Handel live'),number(math.min(live.plan.capacity,live.stock+live.pending),0,' l')},{T('Ziellager'),number(live.plan.target,0,' l')},{T('Sicherheitsreserve'),number(live.plan.safety,0,' l')},{T('Virtuelle Anbaufläche'),number(D.area(s,n),2,' ha')},{T('Ernte'),W.harvestDistance(s,n)==0 and T('Fenster offen') or number(W.harvestDistance(s,n),0,T(' M.'))},{T('KI-/Fabriklager live'),number(live.farm,0,' l')}} end
     for i,r in ipairs(rows) do text(.353,.272-(i-1)*.024,.012,r[1],'muted'); text(.50,.272-(i-1)*.024,.012,clip(r[2],21),'white',true) end
     local settled=s.virtualEnabled and s.balanceEnabled and g.virtualMonth==s.month-1 and g.virtualMonth>=0
-    local data={{T('KI Verkauf / Einkauf'),settled and (D.num(g.virtualSold)..' / '..D.num(g.virtualBought)..' l') or '–'},{T('Hoflager / Fehlbedarf'),settled and g.worldMonth==s.month-1 and (D.num(g.farmStock)..' / '..D.num(g.virtualUnmet)..' l') or '–'},{T('Reale Verkäufe'),number(g.sold,0,' l')},{T('Verkaufswert · zum Marktpreis'),number(g.paid,2,' €')},{T('Vormonat · real'),number(g.lastSold,0,' l')..' / '..number(g.lastPaid,0,' €')}}
-    if settled and g.ledgerActive==1 and W.ledgerApplies(s,n) then data[1]={T('KI-Lieferung / Käufe'),D.num(g.virtualSold)..' / '..D.num(g.virtualBought)..' l'}; data[2]={T('Bedarf / ungedeckt'),D.num(g.lastDesired)..' / '..D.num(g.virtualUnmet)..' l'}; data[3]={T('Defizit / Lagerentnahme'),D.num(math.max(0,g.lastDesired-g.virtualSold-g.tradePlayer-(g.directConsumerUsed or 0)-(g.directIndustryUsed or 0)))..' / '..D.num(math.max(0,g.virtualBought-g.virtualSold-g.tradePlayer-(g.directConsumerUsed or 0)-(g.directIndustryUsed or 0)))..' l'}; data[4]={T('Reale Verkäufe'),number(g.sold,0,' l')}; data[5]={T('Verkaufswert · zum Marktpreis'),number(g.paid,2,' €')}; data[6]={T('Vormonat · real'),number(g.lastSold,0,' l')..' / '..number(g.lastPaid,0,' €')} end
-    if live then data={{T('Lieferung / Verbrauch live'),D.num(live.sold)..' / '..D.num(live.bought)..' l'},{T('Bedarf / ungedeckt live'),D.num(live.demandSoFar)..' / '..D.num(live.unmet)..' l'},{T('Erzeugung live'),D.num(live.produced)..' l'},{T('Reale Verkäufe'),number(g.sold,0,' l')},{T('Verkaufswert · zum Marktpreis'),number(g.paid,2,' €')},{T('Spielerzufluss live'),number(live.player+live.pending,0,' l')}} end
+    local data={{T('KI Verkauf / Einkauf'),settled and (D.num(g.virtualSold)..' / '..D.num(g.virtualBought)..' l') or '–'},{T('Hoflager / Fehlbedarf'),settled and g.worldMonth==s.month-1 and (D.num(g.farmStock)..' / '..D.num(g.virtualUnmet)..' l') or '–'},{T('Reale Verkäufe'),number(g.sold,0,' l')},{T('Verkaufswert · zum Marktpreis'),Locale.money(g.paid,2)},{T('Vormonat · real'),number(g.lastSold,0,' l')..' / '..Locale.money(g.lastPaid)}}
+    if settled and g.ledgerActive==1 and W.ledgerApplies(s,n) then data[1]={T('KI-Lieferung / Käufe'),D.num(g.virtualSold)..' / '..D.num(g.virtualBought)..' l'}; data[2]={T('Bedarf / ungedeckt'),D.num(g.lastDesired)..' / '..D.num(g.virtualUnmet)..' l'}; data[3]={T('Defizit / Lagerentnahme'),D.num(math.max(0,g.lastDesired-g.virtualSold-g.tradePlayer-(g.directConsumerUsed or 0)-(g.directIndustryUsed or 0)))..' / '..D.num(math.max(0,g.virtualBought-g.virtualSold-g.tradePlayer-(g.directConsumerUsed or 0)-(g.directIndustryUsed or 0)))..' l'}; data[4]={T('Reale Verkäufe'),number(g.sold,0,' l')}; data[5]={T('Verkaufswert · zum Marktpreis'),Locale.money(g.paid,2)}; data[6]={T('Vormonat · real'),number(g.lastSold,0,' l')..' / '..Locale.money(g.lastPaid)} end
+    if live then data={{T('Lieferung / Verbrauch live'),D.num(live.sold)..' / '..D.num(live.bought)..' l'},{T('Bedarf / ungedeckt live'),D.num(live.demandSoFar)..' / '..D.num(live.unmet)..' l'},{T('Erzeugung live'),D.num(live.produced)..' l'},{T('Reale Verkäufe'),number(g.sold,0,' l')},{T('Verkaufswert · zum Marktpreis'),Locale.money(g.paid,2)},{T('Spielerzufluss live'),number(live.player+live.pending,0,' l')}} end
     for i,r in ipairs(data) do text(.636,.272-(i-1)*.023,.011,r[1],'muted'); text(.755,.272-(i-1)*.023,.011,clip(r[2],25),'white',true) end
     local _,_,effect=C.salesLines(s,n,Locale.isGerman());if live then effect=T('Live-Abrechnung: ')..s.live.slot..T('/12 · Versorgung ')..string.format('%+.1f %%',(L.pressure(live)-1)*100) end; text(.342,.114,.011,clip(W.news(s,n,Locale.isGerman()),56),'amber'); if s.industryEnabled and g.industryMonth==s.month then text(.64,.114,.0105,T('Industrie: Nachfrage ')..string.format(T('%+.1f Pp.'),g.industryDemand*100)..T(' / Angebot ')..string.format(T('%+.1f Pp.'),g.industrySupply*100),'muted') else text(.64,.114,.0105,clip(effect,48),'muted') end
 end
@@ -452,12 +452,12 @@ function U.planning(u,s,n,g,p,f,horizon)
     else local d=W.harvestDistance(s,n);text(.354,y,.014,d and (T('Nächstes Erntefenster (Modell): ')..D.date(s.month+d)) or T('Kontinuierliche Erzeugung / Verarbeitung'),'white',true);y=y-.038 end
     if f and p and p>0 then
         local best=1;for i=2,#f do if f[i].price>f[best].price then best=i end end;local nowBest=p>=f[best].price
-        text(.354,y,.013,T('Bestes Fenster für vorhandene Ware'),'muted');text(.64,y,.013,nowBest and (T('Heute · ')..D.num(p)..' €') or (D.date(f[best].month)..' · '..D.num(f[best].price)..' €'),'green',true)
+        text(.354,y,.013,T('Bestes Fenster für vorhandene Ware'),'muted');text(.64,y,.013,nowBest and (T('Heute · ')..Locale.money(p)) or (D.date(f[best].month)..' · '..Locale.money(f[best].price)),'green',true)
         y=y-.029
         local i=harvestIn or math.min(3,#f);local r=f[i]
-        text(.354,y,.013,sowIn and T('Preis bei möglicher Ernte') or T('Preis in drei Monaten'),'muted');text(.64,y,.013,r and D.num(r.price)..' €' or T('Horizont erweitern'),'white',true)
-        y=y-.025;if r then text(.354,y,.011,T('Modellband: ')..D.num(r.low)..'–'..D.num(r.high)..T(' €/1.000 l'),'muted') end;y=y-.026
-        if sowIn and r then local bestHarvest=i;for j=i+1,#f do if f[j].price>f[bestHarvest].price then bestHarvest=j end end;text(.354,y,.011,T('Bestes Fenster ab Ernte: ')..D.date(f[bestHarvest].month)..' · '..D.num(f[bestHarvest].price)..' €','green');y=y-.023 end
+        text(.354,y,.013,sowIn and T('Preis bei möglicher Ernte') or T('Preis in drei Monaten'),'muted');text(.64,y,.013,r and Locale.money(r.price) or T('Horizont erweitern'),'white',true)
+        y=y-.025;if r then text(.354,y,.011,T('Modellband: ')..Locale.moneyRange(r.low,r.high)..Locale.volumeUnit(),'muted') end;y=y-.026
+        if sowIn and r then local bestHarvest=i;for j=i+1,#f do if f[j].price>f[bestHarvest].price then bestHarvest=j end end;text(.354,y,.011,T('Bestes Fenster ab Ernte: ')..D.date(f[bestHarvest].month)..' · '..Locale.money(f[bestHarvest].price),'green');y=y-.023 end
         local hint=f[best].price>p*1.08 and T('Vorhandene Ware: Einlagern kann sich lohnen, falls Lagerkosten und Liquidität es erlauben.') or T('Vorhandene Ware: Aktueller Verkauf kann gegenüber Lagerung attraktiv sein.')
         paragraph(.354,y,.52,hint,.013,'amber',3);y=y-.046
     else text(.354,y,.013,T('Prognose einschalten, um Verkaufsfenster zu vergleichen.'),'muted');y=y-.037 end
@@ -467,7 +467,7 @@ end
 function U.industryQuantity(u,s,n,g,q,p,f,label,v)
     if not q or not q.manufactured then q=nil end
     local made=q and q.produced or g.quantityMade;local plan=q and q.outputPlan or g.quantityPlan;local cap=q and s.live.capacity[n] or g.quantityCapacity
-    metric(.342,.583,.17,T('Marktpreis'),number(p,0,' €'),'white');metric(.521,.583,.18,T('Erzeugung · ')..(q and 'live' or T('Vormonat')),number(made,0,' l'),'white',number(plan,0,' l')..T(' geplant'));metric(.710,.583,.185,T('Ausblick · 6 Monate'),label,changeColor(v and math.abs(v)>=3 and v or 0),v and string.format('%+.1f %% (Median)',v) or nil)
+    metric(.342,.583,.17,T('Marktpreis'),Locale.money(p),'white');metric(.521,.583,.18,T('Erzeugung · ')..(q and 'live' or T('Vormonat')),number(made,0,' l'),'white',number(plan,0,' l')..T(' geplant'));metric(.710,.583,.185,T('Ausblick · 6 Monate'),label,changeColor(v and math.abs(v)>=3 and v or 0),v and string.format('%+.1f %% (Median)',v) or nil)
     local progress=q and s.live.slot/12 or 1;local ratio=plan*progress>0 and made/(plan*progress)*100 or 0
     text(.342,.55,.013,T('Modellkapazität ')..number(cap,0,T(' l/M.'))..T(' · Planerfüllung bisher ')..(progress>0 and number(ratio,0,' %') or T('noch offen')),progress==0 and 'muted' or ratio<80 and 'amber' or 'green',true)
     text(.342,.52,.012,T('ROHSTOFF'),'muted',true);text(.595,.52,.012,T('BEDARF BISHER'),'muted',true);text(.75,.52,.012,T('VERBRAUCHT'),'muted',true);line(.342,.51,.895,.51,'line')
@@ -544,7 +544,7 @@ function U.news(u,s)
     end
     if u.newsDetail=='forecast' then
     rect(x,.163,width,.087,'panel'); text(x+.010,.231,.013,T('AKTUELLER MARKTAUSBLICK · heute'),'amber',true)
-    if f and p and p>0 then text(x+.25,.231,.011,T('Modellband (+6 M.): ')..D.num(f[6].low)..'–'..D.num(f[6].high)..' €','muted'); for i,h in ipairs({1,3,6}) do local xx=x+.01+(i-1)*.162; local v=(f[h].price/p-1)*100; text(xx,.205,.012,'+'..h..T(' M. · ')..string.format('%+.1f %%',v),changeColor(v),true); text(xx,.182,.011,D.num(f[h].price)..' €','white') end
+    if f and p and p>0 then text(x+.25,.231,.011,T('Modellband (+6 M.): ')..Locale.moneyRange(f[6].low,f[6].high),'muted'); for i,h in ipairs({1,3,6}) do local xx=x+.01+(i-1)*.162; local v=(f[h].price/p-1)*100; text(xx,.205,.012,'+'..h..T(' M. · ')..string.format('%+.1f %%',v),changeColor(v),true); text(xx,.182,.011,Locale.money(f[h].price),'white') end
     else text(x+.01,.192,.013,T('Keine aktuelle Prognose verfügbar.'),'muted') end
     elseif f and p and p>0 then local v=(f[6].price/p-1)*100; line(x,.172,x+width,.172,'line',.0007); text(x,.155,.012,T('Ab heute (+6 M.): ')..string.format('%+.1f %%',v)..T(' · Gesamtprognose, nicht Ereigniseffekt'),changeColor(v),true) end
     U.button(u,x,.12,.23,.033,T('Zum Warenmarkt'),function() U.select(u,n.name) end,false); text(x+.245,.13,.011,T('Erwartungen, keine Preisgarantie.'),'muted')
@@ -582,10 +582,10 @@ function U.industry(u,s)
     for i=u.industryOffset+1,math.min(#names,u.industryOffset+10) do local n=names[i]; U.button(u,.105,.568-(i-u.industryOffset-1)*.043,.214,.038,D.title(n),function() u.industryName=n; u.inputOffset=0 end,n==u.industryName,i%2==0 and 'row' or 'panel') end
     line(.33,.145,.33,.693,'line',.0007); text(.105,.125,.012,(T('Produkte %d–%d von %d')):format(u.industryOffset+1,math.min(#names,u.industryOffset+10),#names),'muted')
     local n=u.industryName; local g=s.goods[n]; local p=quote(u,n); local f=s.forecastEnabled and forecastFor(u,n,p) or nil; local label,v=direction(f,p)
-    heading(.342,.725,D.title(n),L.mode(s,n)=='migration' and T('Übergangsmonat · bisheriges Modell') or T('Produktanalyse · €/1.000 l'))
+    heading(.342,.725,D.title(n),L.mode(s,n)=='migration' and T('Übergangsmonat · bisheriges Modell') or (T('Produktanalyse · ')..Locale.priceUnit()))
     local q=s.live and s.live.rows[n]
     if (q and q.manufactured) or (g.quantityRef or 0)>0 and g.quantityMonth==s.month and s.liveEnabled then U.industryQuantity(u,s,n,g,q,p,f,label,v);return end
-    metric(.342,.583,.17,T('Marktpreis'),number(p,0,' €'),'white'); metric(.521,.583,.18,T('Kosteneffekt'),s.chainsEnabled and string.format('%+.1f %%',(g.chainCost-1)*100) or T('Modul aus'),changeColor((g.chainCost-1)*100),T('Verzögert')); metric(.710,.583,.185,T('Ausblick · 6 Monate'),label,changeColor(v and math.abs(v)>=3 and v or 0),v and string.format('%+.1f %% (Median)',v) or nil)
+    metric(.342,.583,.17,T('Marktpreis'),Locale.money(p),'white'); metric(.521,.583,.18,T('Kosteneffekt'),s.chainsEnabled and string.format('%+.1f %%',(g.chainCost-1)*100) or T('Modul aus'),changeColor((g.chainCost-1)*100),T('Verzögert')); metric(.710,.583,.185,T('Ausblick · 6 Monate'),label,changeColor(v and math.abs(v)>=3 and v or 0),v and string.format('%+.1f %% (Median)',v) or nil)
     if s.industryEnabled and g.industryMonth==s.month and g.industryCapacity>0 then
         text(.342,.550,.013,T('Produktionsindex ')..D.num(g.industryActivity*100,0)..T(' %  ·  Rohstoffdeckung ')..D.num(g.industryAvailability*100,0)..T(' %  ·  Kapazität ')..D.num(g.industryCapacity*100,0)..' %','amber',true)
     else text(.342,.550,.014,L.mode(s,n)=='migration' and T('Mengenmodell wird zum Monatswechsel geprüft') or T('Nur Kostenmodell · keine aktive Mengenkette'),'white',true) end
@@ -709,10 +709,10 @@ function U.contracts(u,s)
         local active=own and u.contractItem==c.id or (not own and u.offerItem and (c.offerId and u.offerItem.offerId==c.offerId or not c.offerId and u.offerItem.good==c.good and u.offerItem.station==c.station and C.kind(u.offerItem)==C.kind(c) and u.offerItem.size==c.size and u.offerItem.yieldTier==c.yieldTier and u.offerItem.amount==c.amount))
         if active then selected=c end
         rect(.105,y,.79,.047,i%2==0 and 'row' or 'panel');U.button(u,.11,y+.005,.35,.037,clip(D.title(c.good)..' · '..(Locale.buyer(c.buyer,D.title) or c.station),40),function() u.contractItem=own and c.id or nil;u.offerItem=not own and c or nil end,active)
-        contractText(.49,y+.024,.201,.014,D.num(c.amount)..' l · '..D.num(c.price)..T(' €/1.000 l'),'white',true)
+        contractText(.49,y+.024,.201,.014,D.num(c.amount)..' l · '..Locale.money(c.price)..Locale.volumeUnit(),'white',true)
         local market=comparisonMarket(c)
         local delta=market and market>0 and (c.price/market-1)*100
-        local comparison=market and (T('Markt aktuell: ')..D.num(market)..' €'..(delta and (' · '..(delta>=0 and '+' or '')..D.num(delta,1)..' %') or '')) or T('Markt aktuell: –')
+        local comparison=market and (T('Markt aktuell: ')..Locale.money(market)..(delta and (' · '..(delta>=0 and '+' or '')..D.num(delta,1)..' %') or '')) or T('Markt aktuell: –')
         contractText(.49,y+.008,.201,.011,own and (D.num(c.delivered)..T(' l geliefert')) or comparison,'muted')
         contractText(.70,y+.025,.186,.011,contractWindow(c),'white')
         contractText(.70,y+.008,.186,.011,own and (c.status=='active' and s.month<C.start(c) and T('Noch nicht lieferbar') or (contractStatusLabels[c.status] or T('Status unbekannt'))) or (c.offerId and (T('Annahmefrist bis: ')..D.date(c.acceptUntil)) or contractLabel(C,c)),C.kind(c)=='emergency' and 'amber' or 'muted')
@@ -736,7 +736,7 @@ function U.contracts(u,s)
         end
         left(1,D.title(c.good)..' · '..(Locale.buyer(c.buyer,D.title) or c.station),'white',true,.014)
         left(2,contractLabel(C,c)..' · '..D.num(c.amount)..' l','white')
-        left(3,T('Festwert: ')..D.num(c.amount*c.price/1000)..' € · '..D.num(c.price)..T(' €/1.000 l'),'amber',true)
+        left(3,T('Festwert: ')..Locale.money(c.amount*c.price/1000)..' · '..Locale.money(c.price)..Locale.volumeUnit(),'amber',true)
         left(4,T('Abgabe: ')..c.station,'white')
         left(5,T('Warenweg: ')..(c.channel=='wholesale' and T('Handelslager / Weiterhandel') or receiverLabels[c.receiver] or T('Handelslager (Altvertrag)')))
         if own then
@@ -745,8 +745,8 @@ function U.contracts(u,s)
             right(1,T('Lieferung: ')..contractWindow(c),'white',true,.0125)
             right(2,T('Geliefert: ')..D.num(c.delivered)..' / '..D.num(c.amount)..' l')
             right(3,T('Offen: ')..D.num(math.max(0,c.amount-c.delivered))..' l · '..(contractStatusLabels[c.status] or T('Status unbekannt')),'white')
-            local money=(c.status=='settled' and T('Gebucht: ') or T('Teilerlös: '))..D.num(expected,2)..' €'
-            if c.financial==1 and (c.status=='settled' or penalty) then money=money..T(' · Strafe: ')..D.num(c.status=='settled' and c.penalty or penalty,2)..' €'
+            local money=(c.status=='settled' and T('Gebucht: ') or T('Teilerlös: '))..Locale.money(expected,2)
+            if c.financial==1 and (c.status=='settled' or penalty) then money=money..T(' · Strafe: ')..Locale.money(c.status=='settled' and c.penalty or penalty,2)
             else money=money..T(' · Vertrauen: ')..D.num(r.score) end
             right(4,money,'amber')
             if c.installments then right(5,T('Monatsrate: ')..D.num(c.amount/c.installments)..T(' l · jetzt offen: ')..D.num(C.due(c,s.month))..' l')
@@ -758,7 +758,7 @@ function U.contracts(u,s)
                 U.button(u,.105,.145,.27,.034,T('Vertrag abrechnen'),function() u.contractResult=m:contractCommand('settle',c.id) end,false)
             elseif c.status=='active' then
                 local fee=c.technicalHold==1 and 0 or math.max(0,c.amount-c.delivered)*c.price/1000*.1
-                local label=u.confirmCancel==c.id and (T('Bestätigen: ')..D.num(fee)..T(' € Strafe')) or (c.technicalHold==1 and T('Kündigen (straffrei)') or T('Kündigen (Strafe ')..D.num(fee)..' €)')
+                local label=u.confirmCancel==c.id and (T('Bestätigen: ')..Locale.money(fee)..T(' Strafe')) or (c.technicalHold==1 and T('Kündigen (straffrei)') or T('Kündigen (Strafe ')..Locale.money(fee)..')')
                 U.button(u,.105,.145,.31,.034,label,function() if u.confirmCancel==c.id then u.contractResult=m:contractCommand('cancel',c.id);u.confirmCancel=nil else u.confirmCancel=c.id end end,false)
             end
             if c.status=='active' and c.offerId then U.button(u,.43,.145,.21,.034,s.contractPriority==c.id and T('Priorität entfernen') or T('Lieferpriorität'),function()u.contractResult=m:contractCommand('priority',c.id)end,s.contractPriority==c.id) end
@@ -766,7 +766,7 @@ function U.contracts(u,s)
             right(1,c.acceptUntil and (T('Annahmefrist bis: ')..D.date(c.acceptUntil)) or T('Angebot zur Annahme verfügbar'),'white',true,.0125)
             right(2,T('Lieferung: ')..contractWindow(c),'white',true)
             local market=comparisonMarket(c)
-            local marketText=market and (T('Markt aktuell: ')..D.num(market)..T(' €/1.000 l')) or T('Markt aktuell: nicht verfügbar')
+            local marketText=market and (T('Markt aktuell: ')..Locale.money(market)..Locale.volumeUnit()) or T('Markt aktuell: nicht verfügbar')
             if market then
                 local delta=(c.price/market-1)*100
                 marketText=marketText..T(' · Vertrag ')..(delta>=0 and '+' or '')..D.num(delta,1)..' %'

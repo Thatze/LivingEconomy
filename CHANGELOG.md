@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.5.6.4 — Currency display hotfix (2026-12-17)
+
+- Respect the game currency in market prices, charts, forecasts, contracts, settlement and penalties using the GIANTS money formatter.
+- Currency changes take effect when the interface redraws; no save migration or monetary simulation changes.
+- Preserve modDesc 116 for the intended FS25 1.25.1.0 / 1.26.0.0 compatibility. Native game verification remains outstanding.
+
 ## v0.5.6.3 — Language and menu polish (2026-12-16)
 
 - Complete the English instructions using the actual in-game captions; localise remaining player-facing settings responses and console messages.

@@ -1,0 +1,31 @@
+PASS en native format EUR/USD/GBP and live change
+PASS en native API absent and failing fallback
+PASS en sales stats and untouched monetary values
+PASS en rendered contract offer, market comparison and fixed total
+[LEMarket] CONTRACT_SETTLED | 1 | WHEAT | net=120.0 | penalty=80.0 | held=0
+PASS en rendered cancellation and payment settlement without double conversion
+PASS en chart ticks are native converted numbers
+PASS en news and forecast text
+Passed 7 currency groups (en)
+PASS de native format EUR/USD/GBP and live change
+PASS de native API absent and failing fallback
+PASS de sales stats and untouched monetary values
+PASS de rendered contract offer, market comparison and fixed total
+[LEMarket] CONTRACT_SETTLED | 1 | WHEAT | net=120.0 | penalty=80.0 | held=0
+PASS de rendered cancellation and payment settlement without double conversion
+PASS de chart ticks are native converted numbers
+PASS de news and forecast text
+Passed 7 currency groups (de)
+PASS World selftest
+PASS World audit
+PASS World industryAudit
+PASS World ledgerAudit
+PASS World stockAudit
+PASS World farmAudit
+PASS World stageAudit
+PASS Live audit
+PASS Live forageAudit
+PASS Contracts audit
+PASS UI data selftest
+PASS UI data trackingAudit
+Passed 12 existing runtime audit groups

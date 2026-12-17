@@ -1,46 +1,42 @@
-# Development
+# Development – 0.5.6.4
 
-## Layout
+This is a GPL-3.0-only hotfix source package reconstructed from the complete
+Lua runtime and assets of the compatible 0.5.6.3 game release. The previous
+standalone developer ZIP was inaccessible during this update; its extra
+historical test fixtures and developer tooling are not included. The full
+runtime sources, original license, both public READMEs and change history are
+included, with new focused regression tests and a reproducible build.
 
-- `scripts/MarketLocale.lua`: German source text and English display translations; loaded before all UI modules. Do not translate canonical saved strings, station names or simulation keys.
+## Run tests
 
-- `modDesc.xml`: metadata and ordered Lua entry points.
-- `scripts/MarketEngine.lua`, `WorldMarket.lua`, `LiveMarket.lua`: market and commodity-flow model.
-- `scripts/MarketContracts.lua`: contract board, price rules, delivery and persistence model.
-- `scripts/MarketIntegration.lua`: FS25 integration, save/load, sale handling and diagnostics.
-- `scripts/MarketChart.lua`, `MarketUIData.lua`, `AgrarMarketUI.lua`, `gui/`: market UI and chart.
-- `tests/`: local Lua model and mocked integration regression suites. The optional `longrun.lua` stress test is separate.
-- `tools/`: local regression runner and deterministic release builder.
+From the repository root, run `bash tools/test.sh` (requires Lua 5.3+ or texlua).
+The suite uses mocked game APIs and existing runtime audits. Its fake currency
+conversion rates are deliberately different to detect duplicate conversions;
+they are not actual game exchange rates. No tests run inside the GIANTS engine.
 
-## Validate and build
+## Build
 
-From the repository root, with Python 3 and a Lua interpreter that provides `texlua`:
+Run `python3 tools/build.py`. The output is `dist/FS25_LivingEconomy.zip`. Only
+the original runtime files and public documentation enter the playable archive.
+Do not place the source archive in the mod folder.
 
-```sh
-bash tools/test.sh
-python3 tools/build.py
-```
+## Currency architecture
 
-The regression runner checks each suite, writes transient logs to `test-output/`, and stops on failure. Set `LUA_BIN` to a compatible Lua interpreter if needed. Run `texlua tests/longrun.lua` separately for the optional stress model.
+`LEMarketLocale.money` delegates to `g_i18n:formatMoney` for amounts, precision,
+grouping and selected currency. Unit and range labels are generated at draw time.
+Raw state prices, contract amounts, accounting, trade volumes, logs and save
+schema retain the same base units. No external exchange rates are introduced.
+The native standard currency formatting call is documented on the GIANTS
+Developer Network FS25 TextElement scripting page:
+https://gdn.giants-software.com/documentation_scripting_fs25.php?category=43&class=497&version=script
 
-The builder produces `dist/FS25_LivingEconomy.zip`, with the mod descriptor at the ZIP root and an explicit allowlist of runtime files. It verifies packaging integrity, the referenced source paths and the multiplayer descriptor. It excludes tests, old development reports, local logs, saves and repository metadata from the playable mod.
+## Manual acceptance
 
-The release targets FS25 1.26.0.0 (modDesc 117); [official game patch notes](https://www.farming-simulator.com/changelogs/fs25.php). The suite includes sparse fill type indices up to 1023, introduced by game patch 1.25.1.0.
-
-The offline suites use mocked game APIs where needed. They do not replace testing inside FS25.
-
-## Release procedure
-
-1. Update `modDesc.xml` and the version constant in `MarketIntegration.lua`; update the version assertion in `tests/test.lua` and public documentation.
-2. Run the full regression suite; build the mod.
-3. Test on a backed-up singleplayer save: fresh activation, old-save update, contract delivery and settlement, regular sales, save/reload and logs. Verify native missions retain priority.
-4. Create a Git tag for the matching source (e.g. `v0.5.6.3`); attach the unmodified `dist/FS25_LivingEconomy.zip` to the matching GitHub release. The source must correspond to the distributed ZIP.
-5. Update the changelog and document limitations. Do not publish private diagnostics or player saves.
-
-## Diagnostics
-
-`leMarketExport` and the settings export provide useful diagnostic reports. Historical developer commands remain available to support advanced troubleshooting, but the normal game requires none. Commands that change market state or run activation/test modes should be used only on separate development saves.
-
-## Contribution scope
-
-Bug fixes and reproducible feedback are welcome. Multiplayer is not yet supported; synchronised state, per-farm ownership, server authority and delivery settlement require design and tests before enabling it.
+On backed-up saves in FS25 1.25.1.0 and 1.26.0.0, check that 0.5.6.4 loads; change
+the currency in the game settings to USD, GBP and EUR and reopen the Agricultural
+Market. Compare the same good's price with the native prices menu; inspect
+forecasts, graph ticks, news, realized sales, offered and accepted contracts,
+penalty confirmation and settlement. Check a completed contract's payout against
+the base game's account change. Repeat with both German and English.
+Multiplayer remains disabled. No native acceptance was performed in this build
+environment.

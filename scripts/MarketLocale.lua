@@ -5,7 +5,58 @@
 LEMarketLocale={}
 local L=LEMarketLocale
 function L.isGerman() return not g_languageShort or g_languageShort=="de" end
+-- Prices remain in the native game accounting unit. The engine is the sole
+-- authority for display currency, conversion, grouping and symbol placement.
+-- Read it at render time so a settings change never requires a reload.
+local function nativeMoney(value, digits, withSymbol)
+    if g_i18n and type(g_i18n.formatMoney)=="function" then
+        local ok,result=pcall(g_i18n.formatMoney,g_i18n,value,digits,withSymbol,true)
+        if ok and type(result)=="string" and result~="" then return result end
+    end
+end
+function L.currencySymbol()
+    local sample=nativeMoney(0,0,true)
+    if sample then
+        for _,symbol in ipairs({"€","$","£"}) do
+            if sample:find(symbol,1,true) then return symbol end
+        end
+    end
+    -- Safe fallback for offline tests or incomplete game initialization.
+    local unit=g_gameSettings and g_gameSettings.moneyUnit
+    if g_gameSettings and type(g_gameSettings.getValue)=="function" then
+        local ok,value=pcall(g_gameSettings.getValue,g_gameSettings,"moneyUnit")
+        if ok and value~=nil then unit=value end
+    end
+    if unit~=nil and GS_MONEY_DOLLAR~=nil and unit==GS_MONEY_DOLLAR then return "$" end
+    if unit~=nil and GS_MONEY_POUND~=nil and unit==GS_MONEY_POUND then return "£" end
+    return "€"
+end
+function L.money(value,digits,withSymbol)
+    if type(value)~="number" or value~=value or math.abs(value)==math.huge then return "–" end
+    digits=digits or 0
+    withSymbol=withSymbol~=false
+    local native=nativeMoney(value,digits,withSymbol)
+    if native then return native end
+    local raw=string.format("%."..digits.."f",value)
+    local whole,frac=raw:match("^(.-)%.(%d+)$"); whole=whole or raw
+    local sign=whole:sub(1,1)=="-" and "-" or ""
+    local german=L.isGerman(); local sep=german and "." or ","
+    whole=whole:gsub("^-",""):reverse():gsub("(%d%d%d)","%1"..sep):reverse():gsub("^[.,]","")
+    return sign..whole..(frac and (german and "," or ".")..frac or "")..(withSymbol and (" "..L.currencySymbol()) or "")
+end
+function L.moneyRange(low,high,digits)
+    return L.money(low,digits).."–"..L.money(high,digits)
+end
+function L.volumeUnit()
+    return L.isGerman() and "/1.000 l" or "/1,000 l"
+end
+function L.priceUnit() return L.currencySymbol()..L.volumeUnit() end
 local english={
+    ["Aktueller Marktpreis · "]="Current market price · ",
+    ["Produktanalyse · "]="Product analysis · ",
+    [" (Modellband)"]=" (model range)",
+    [" Strafe"]=" penalty",
+    [" (Strafe "]=" (penalty ",
     ["Status unbekannt"]="Unknown status",
     ["Liefervertrag"]="Delivery contract",
     ["Bohnen"]="Beans",
@@ -57,7 +108,6 @@ local english={
     ["Roggen"]="Rye",
     ["Wintergerste"]="Winter barley",
     ["Winterweizen"]="Winter wheat",
-    [" EUR (Strafe "]=" EUR (penalty ",
     ["Abgerechnet: "]="Settled: ",
     ["XML-Export fehlgeschlagen – siehe Log"]="XML export failed – see log",
     ["LEMarket: Agrarmarkt nicht verfügbar"]="LEMarket: market menu unavailable",
@@ -217,9 +267,6 @@ local english={
     [" · Ziel "]=" · Target ",
     [" · abgelaufen "]=" · expired ",
     [" änderte sich der gemessene Marktpreis um "]=" the measured market price changed by ",
-    [" € (Modellband)"]=" € (model range)",
-    [" € Strafe"]=" € penalty",
-    [" €/1.000 l"]=" €/1,000 l",
     ["%+.1f %% zur Vormonatsstichprobe"]="%+.1f %% vs previous month sample",
     ["%+.1f Pp."]="%+.1f pp",
     ["%+.2f ha seit Beginn"]="%+.2f ha since start",
@@ -245,7 +292,6 @@ local english={
     ["Abgabe: "]="Deliver to: ",
     ["Abgelaufen"]="Expired",
     ["Abgerechnet"]="Settled",
-    ["Abgerechnet: %.2f EUR (Strafe %.2f EUR)"]="Settled: %.2f EUR (penalty %.2f EUR)",
     ["Abgesichert: "]="Secured: ",
     ["Abnehmer benötigen mehr Ware als zuvor erwartet; die Gründe einzelner Käufer sind nicht bekannt."]="Buyers require more goods than previously expected; individual buyers' reasons are unknown.",
     ["Abnehmer drosseln Bestellungen"]="Buyers cut orders",
@@ -264,7 +310,6 @@ local english={
     ["Aktuell ("]="Current (",
     ["Aktuell: laufende Ereignisse, offene Gerüchte und ungelesene Monatsanalysen"]="Current: ongoing events, pending rumors and unread monthly analyses",
     ["Aktuelle Schlagzeilen"]="Current headlines",
-    ["Aktueller Marktpreis · €/1.000 l"]="Current market price · €/1,000 l",
     ["Akute Knappheit · Aufschlag bei Angebot +"]="Acute shortage · offer premium +",
     ["Akuter Fehlbedarf"]="Acute shortfall",
     ["Alle"]="All",
@@ -681,7 +726,6 @@ local english={
     ["Mittel"]="Medium",
     ["Modellband (+6 M.): "]="Model range (+6 mo.): ",
     ["Modellband: "]="Model range: ",
-    ["Modellband: %.0f–%.0f EUR"]="Model range: %.0f–%.0f EUR",
     ["Modellkapazität "]="Model capacity ",
     ["Modellproduktion (Monatsplan)"]="Model production (monthly plan)",
     ["Modellverteilung · Feldmomentaufnahme und Fruchtrotation"]="Model allocation · field snapshot and crop rotation",
@@ -736,7 +780,6 @@ local english={
     ["Priorität entfernen"]="Remove priority",
     ["Privat/Gewerbe"]="Private/business",
     ["Produkt suchen"]="Search product",
-    ["Produktanalyse · €/1.000 l"]="Product analysis · €/1,000 l",
     ["Produkte %d–%d von %d"]="Products %d–%d of %d",
     ["Produktion unter Druck"]="Production under pressure",
     ["Produktionsindex "]="Production index ",
