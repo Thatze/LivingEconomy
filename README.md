@@ -1,12 +1,22 @@
 # Living Economy for Farming Simulator 25
 
-**First public alpha · v0.5.6.4 · PC singleplayer · GPL-3.0**
+**First public alpha · v0.5.7.5 · PC singleplayer · GPL-3.0**
 
 Living Economy adds a simulated agricultural economy to Farming Simulator 25. Rather than simply changing prices at random, it models regional agriculture, supply, industrial demand, final consumers, inventory and seasonal production. Sell now, store your harvest, plan a new crop or agree to a fixed-price delivery: your decisions interact with a changing market.
 
 [Deutsch](README.de.md) · [Changelog](CHANGELOG.md) · Development and testing: see `docs/DEVELOPMENT.md` in the source package
 
 > This is the first public alpha, not a fully validated stable release. This build targets both FS25 1.25.1.0 and 1.26.0.0 (modDesc 116). Earlier development builds were tested on FS25 1.25.1.0 on Illschwang. Native testing on 1.26.0.0 and broader map/mod compatibility checks are still required. Currency follows the game setting (EUR, USD or GBP) using the native formatter; simulation values and payments are unchanged. The mod supports German and English; it follows the game language at startup (other languages use English). Multiplayer is deliberately disabled.
+
+## New in 0.5.7.5 — pixel-aligned icons
+
+Pagination, navigation controls and flow arrows now use resolution-aware, supersampled pixel masks drawn with native filled rectangles, independent of texture loading and font support. Footer direction hints use larger separated chevrons. The market chart has one live-price origin for history and forecast, a warmer subdued model band, and consistently spaced forecast dashes. Stored monthly observations and forecast calculations are unchanged. All KPI cards retain their previous bottom padding.
+
+The dashboard fills the entire available menu canvas from the native tab rail to the right screen edge, from the top to the native bottom controls. The background and neutral cards now use LS25-style charcoal gray; green accents and the separated text/value cells of the redesign are retained.
+
+All seven sections use the charcoal-gray dashboard layout: overview, commodity markets (including balance, stock planning and forecasts), news, agriculture, industry, contracts and settings. Commodity lists and details resolve icons from the game's registered fill types (including supported multifruits); unavailable icons use a neutral placeholder. The native menu has a new white three-bar icon. Contracts are before Settings in the mod.
+
+The renderer uses native menu input and the existing simulation data. No changes were made to contract pricing, payouts, economic calculations, save format or multiplayer support. Existing saves do not require migration. The old renderer remains an automatic fallback if the redesigned renderer encounters an unexpected engine error. Native-engine acceptance on both game versions is still outstanding.
 
 ## What it adds
 

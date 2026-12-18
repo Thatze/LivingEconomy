@@ -9,7 +9,7 @@ local L=LELiveMarket
 local C=LEMarketContracts
 local D,U=LEMarketUIData,LEAgrarMarketUI
 local M={}
-local VERSION='0.5.6.4'
+local VERSION='0.5.7.5'
 local unpackValues=table.unpack or unpack
 local function pack(...) return {n=select('#',...),...} end
 LEMarketDiagnostics={lines={},dropped=0}

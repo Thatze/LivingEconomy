@@ -1,5 +1,55 @@
 # Changelog
 
+## v0.5.7.5 — Pixel-aligned direction icons (2026-12-18)
+
+- Replace directional icon textures and diagonal-line fallbacks with cached, supersampled native pixel masks.
+- Larger, separated footer chevrons; crisp and aspect-correct at different resolutions.
+- Chart markers use the same pixel renderer, preserving shared live-price origin.
+- Log the active glyph drawing mode once per cache lifetime. Remove unused directional DDS assets.
+- No changes to economic simulation, forecast calculations, contracts or save data.
+
+## v0.5.7.4 — Chart and icon polish (2026-12-18)
+
+- Replace line-drawn navigation arrows and chart markers with original antialiased DDS glyphs and safe primitive fallback.
+- Anchor the final displayed historical segment and forecast at the same live quote; retain stored monthly observations and missing-month gaps.
+- Draw a warmer, more restrained model band with subtle contours and finer bounded interpolation.
+- Use consistent forecast dashes across month boundaries and a more subdued grid.
+- No changes to economic simulation, forecast calculations, contracts, payments or save data.
+
+## v0.5.7.3 — Visible navigation arrows and KPI spacing (2026-12-18)
+
+- Render page navigation chevrons, directional key hints, flow arrows and button arrows with native line primitives rather than potentially unsupported font glyphs.
+- Clearly distinguish usable and disabled pagination buttons.
+- Increase bottom spacing on all KPI captions while preserving the approved dashboard and full-screen canvas.
+- No changes to economic logic, contracts, payments or save data.
+
+## v0.5.7.2 — Edge-to-edge canvas and native-style gray (2026-12-18)
+
+- Remove the outer top/right/bottom margins; fill the available screen between native navigation and native bottom controls.
+- Derive the native footer from validated button-container geometry, with a fallback matching the reported screen.
+- Use LS25-style neutral charcoal (#222222), gray cards, borders and neutral text while retaining green selection and status accents.
+- Test edge coverage, neutral canvas color, transformed input and text collision across all seven sections and both languages.
+- No changes to the economy, contracts, save data or game version targets. Native playtesting remains required.
+
+## v0.5.7.1 — Full-page layout and text collision hotfix (2026-12-18)
+
+- Size the dashboard to the native menu paging viewport, retaining the native tab rail and footer.
+- Normalize native font state, measure real text height and width, and clip to individual label cells.
+- Separate the overview sector captions from their status values and the commodity names, mini-charts and percentages into distinct columns.
+- Reserve gutters in contract, agriculture, industry and market tables.
+- Regression checks include the peas −3.1% row and all four regional supply captions, wider/taller fonts, multiple viewport shapes, both languages and transformed click targets.
+- No changes to the economy, contract logic or save format. Native game validation remains outstanding.
+
+## v0.5.7.0 — Agricultural Market UI rework (2026-12-18)
+
+- New dark green native dashboard across all seven sections and their detail views, based on the approved UI mockups.
+- Native registered commodity icons in lists, commodity details, contracts, farming and chain diagrams; neutral fallback when a map provides no icon. Lazy texture handles are released on map unload.
+- Original white three-bar Agricultural Market menu icon (transparent 64×64 DDS).
+- Search, filters, pagination, forecast chart, stock levels, delivery windows, price comparisons, contract acceptance/settlement, map marking and diagnostic export use the new layout.
+- Both German and English, native currency formatting and existing native input retained; Contracts precede Settings.
+- Existing economy, price rolls, contract settlement, save schema and compatibility target unchanged. Native renderer falls back to the previous UI on unexpected errors.
+- Automated UI checks use simulated native drawing and actual simulation fixtures; 26 UI states per language (52), 14 currency groups and 12 runtime audit groups passed. Native game validation remains outstanding.
+
 ## v0.5.6.4 — Currency display hotfix (2026-12-17)
 
 - Respect the game currency in market prices, charts, forecasts, contracts, settlement and penalties using the GIANTS money formatter.

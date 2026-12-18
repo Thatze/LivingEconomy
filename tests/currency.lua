@@ -1,7 +1,7 @@
 -- Run from repository root with texlua tests/currency.lua [en|de].
 local language=(arg and arg[1]) or 'en'
 g_languageShort=language
-local files={'MarketLocale','MarketEngine','WorldMarket','LiveMarket','MarketChart','MarketContracts','MarketUIData','AgrarMarketUI','MarketIntegration'}
+local files={'MarketLocale','MarketEngine','WorldMarket','LiveMarket','MarketChart','MarketContracts','MarketUIData','AgrarMarketUI','AgrarMarketDesign','MarketIntegration'}
 for _,name in ipairs(files) do assert(loadfile('scripts/'..name..'.lua')) end
 local manager
 function addModEventListener(v) manager=v end
@@ -68,7 +68,7 @@ local mock={state=s,contractOffers=function()return {offer} end,contractFarm=fun
 local ui=U.new(mock);ui.tab=6;ui.offerItem=offer
 check('rendered contract offer, market comparison and fixed total',function()
  for _,v in ipairs({{1,'€',1},{2,'$',2},{3,'£',.5}}) do
-    switch(table.unpack(v));rendered={};U.draw(ui)
+    switch(table.unpack(v));rendered={};U.draw(ui);assert(not ui.designFailed,ui.designFailed)
     assert(contains(Locale.money(1000)..Locale.volumeUnit()))
     assert(contains(Locale.money(900)))
     assert(contains(Locale.money(10000)))
@@ -81,7 +81,7 @@ check('rendered cancellation and payment settlement without double conversion',f
  local cash=0;MoneyType={MISSIONS=1};g_currentMission={isServer=true,addMoney=function(_,amount)cash=cash+amount end}
  manager.state=s;manager.contractFarm=function()return 1 end
  for _,v in ipairs({{1,'€',1},{2,'$',2},{3,'£',.5}}) do
-    switch(table.unpack(v));rendered={};U.draw(ui)
+    switch(table.unpack(v));rendered={};U.draw(ui);assert(not ui.designFailed,ui.designFailed)
     assert(contains(Locale.money(100)))
  end
  switch(2,'$',2);c.delivered=200;c.status='expired'

@@ -1,6 +1,16 @@
-# Living Economy – v0.5.6.4 (erste öffentliche Alpha)
+# Living Economy – v0.5.7.5 (erste öffentliche Alpha)
 
 Wirtschaftserweiterung für den Landwirtschafts-Simulator 25. Ausgerichtet auf LS25 1.25.1.0 und 1.26.0.0 (modDesc 116), PC-Einzelspieler. Die bisherige Spielabnahme erfolgte mit älteren Entwicklungsständen unter 1.25.1.0; der Ingame-Test unter 1.26.0.0 steht noch aus. Die Währung folgt automatisch der Spieleinstellung (Euro, US-Dollar oder Pfund). Werte der Simulation und tatsächliche Buchungen bleiben unverändert. Erste öffentliche Alpha; ausschließlich auf gesicherten Testspielständen verwenden. Keine allgemeine ModHub-, Multiplayer- oder Modkompatibilitätsfreigabe. [English](README.md).
+
+## Neu in 0.5.7.5 – pixelgenaue Richtungssymbole
+
+Navigations-, Seitenwechsel- und Warenflusspfeile werden anhand geglätteter, auf die realen Bildschirmpixel ausgerichteter Masken gezeichnet – unabhängig von DDS-Texturen und Schriftzeichen. Die Richtungshinweise unten sind größer und haben mehr Abstand. Die Historie und Prognose beginnen am selben aktuellen Marktpreis; das Modellband ist dezenter und wärmer gestaltet, und die Prognosestriche haben gleichmäßige Abstände. Gespeicherte Monatswerte und Prognoseberechnungen bleiben unverändert. Die Kartenabstände bleiben erhalten.
+
+Die Oberfläche nutzt die gesamte freie Menüfläche von der nativen Seitenleiste bis zum rechten Bildschirmrand und vom oberen Rand bis zur nativen Bedienleiste unten. Feste Außenabstände entfallen. Hintergrund und Karten sind neutral dunkelgrau im LS25-Stil; grüne Akzente sowie die getrennten Text- und Wertspalten des Redesigns bleiben erhalten.
+
+Alle sieben Hauptbereiche haben ein dunkelgraues Dashboard: Übersicht, Warenmärkte (mit Warenbilanz, Lagerplanung und Prognosen), Nachrichten, Landwirtschaft, Industrie, Verträge und Einstellungen. Warensymbole werden aus den registrierten FillTypes des Spiels bezogen (auch unterstützte Multifruits); fehlende Symbole erhalten einen neutralen Platzhalter. Im LS25-Menü erscheint das neue weiße Drei-Balken-Symbol. Verträge stehen vor Einstellungen.
+
+Wirtschaftsberechnungen, Vertragspreise, Auszahlungen und Spielstandformat wurden nicht geändert. Bestehende Spielstände benötigen keine Migration. Die bisherige Oberfläche bleibt als Fallback erhalten, falls der neue Renderer unerwartet scheitert. Eine Spielabnahme in beiden LS25-Versionen steht noch aus.
 
 ## Was macht Living Economy?
 

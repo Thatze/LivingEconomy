@@ -4,16 +4,28 @@
 LEMarketChart = {}
 local C = LEMarketChart
 local E = LEMarketEngine
-function C.layout(history, now, forecast, currentPrice, months)
-    local first=math.max(0,now-(months or 12)+1); local values={}; local lo,hi
+function C.layout(history, now, forecast, currentPrice, months, includeLive)
+    local first=math.max(0,now-(months or 12)+1); local values={}
     for _,h in ipairs(history) do
         if h.month>=first and h.month<=now and E.valid(h.price) and h.price>0 then
             values[#values+1]={month=h.month,price=h.price}
-            lo=not lo and h.price or math.min(lo,h.price)
-            hi=not hi and h.price or math.max(hi,h.price)
         end
     end
-    if not lo then return nil end
+    -- Preserve the measured month-to-month change. The market dashboard may
+    -- display the live quote in place of today's older snapshot, but never
+    -- modify stored history or invent values for missing months.
+    local change
+    local a,b=values[#values-1],values[#values]
+    if a and b and b.month==a.month+1 then change=(b.price/a.price-1)*100 end
+    local live=includeLive and E.valid(currentPrice) and currentPrice>0
+    if live then
+        local today={month=now,price=currentPrice,live=true}
+        if values[#values] and values[#values].month==now then values[#values]=today
+        else values[#values+1]=today end
+    end
+    if #values==0 then return nil end
+    local lo,hi=values[1].price,values[1].price
+    for _,h in ipairs(values) do lo=math.min(lo,h.price);hi=math.max(hi,h.price) end
     local last=now
     if forecast and #forecast>0 and E.valid(currentPrice) and currentPrice>0 then
         last=forecast[#forecast].month; lo=math.min(lo,currentPrice); hi=math.max(hi,currentPrice)
@@ -22,11 +34,8 @@ function C.layout(history, now, forecast, currentPrice, months)
     local padding=math.max((hi-lo)*0.12,hi*0.04,1)
     lo=math.max(0,lo-padding); hi=hi+padding
     local points={}
-    for _,h in ipairs(values) do points[#points+1]={month=h.month,price=h.price,x=(h.month-first)/math.max(1,last-first),y=(h.price-lo)/(hi-lo)} end
-    local change
-    local a,b=points[#points-1],points[#points]
-    if a and b and b.month==a.month+1 then change=(b.price/a.price-1)*100 end
-    return {points=points,first=first,last=last,low=lo,high=hi,change=change,forecast=forecast,currentPrice=currentPrice}
+    for _,h in ipairs(values) do points[#points+1]={month=h.month,price=h.price,live=h.live,x=(h.month-first)/math.max(1,last-first),y=(h.price-lo)/(hi-lo)} end
+    return {points=points,first=first,last=last,low=lo,high=hi,change=change,forecast=forecast,currentPrice=currentPrice,live=live}
 end
 
 -- Presentation only: measured station sales are not farm-specific and do not

@@ -885,7 +885,7 @@ function U.install(m,menu)
         local F={}; local mt=Class(F,TabbedMenuFrameElement); frameClass=F
         function F.new() return TabbedMenuFrameElement.new(nil,mt) end
         function F:onFrameOpen() TabbedMenuFrameElement.onFrameOpen(self); self.leOpen=true; if self.ui then self.ui.focus=self.ui.tab; self.ui.revision=nil end; report('OPEN',T('Agrarmarkt')) end
-        function F:onFrameClose() self.leOpen=false; if self.ui then U.releaseSearch(self.ui); self.ui.readDetail=nil; self.ui.newsSelected=nil end; TabbedMenuFrameElement.onFrameClose(self) end
+        function F:onFrameClose() self.leOpen=false; if self.ui then U.releaseSearch(self.ui); self.ui.readDetail=nil; self.ui.newsSelected=nil; self.ui.designDrop=nil; self.ui.designDropBounds=nil end; TabbedMenuFrameElement.onFrameClose(self) end
         function F:requestClose(...)
             U.releaseSearch(self.ui); if TabbedMenuFrameElement.requestClose then return TabbedMenuFrameElement.requestClose(self,...) end; return true
         end
@@ -899,7 +899,7 @@ function U.install(m,menu)
             return TabbedMenuFrameElement.mouseEvent(self,x,y,down,up,button,used,...)
         end
         function F:keyEvent(unicode,sym,modifier,down,used,...)
-            local u=self.ui; if self.leOpen and self.visible and u and u.searchFocus and Input then
+            local u=self.ui; if self.leOpen and self.visible and u and u.designDrop and Input and sym==Input.KEY_esc then if down then u.designDrop=nil;u.designDropBounds=nil;u.focus=u.tab end;return true end; if self.leOpen and self.visible and u and u.searchFocus and Input then
                 if sym==Input.KEY_return or sym==Input.KEY_KP_enter or sym==Input.KEY_esc then if down then u.searchEndKey=sym else U.releaseSearch(u) end; return true end
                 if down then U.searchKey(u,unicode,sym,Input,modifier) end; return true
             end; if not used and down and self.leOpen and self.visible and u and Input and #u.hits>0 then
@@ -958,3 +958,12 @@ function U.open(m,name)
     if menu.currentPage and menu.currentPage.requestClose and not menu.currentPage:requestClose() then return false end
     menu.pageSelector:setState(index,true); return true
 end
+
+-- Read-only rendering bridge. The native lifecycle, input, actions and
+-- legacy renderer remain intact; the redesigned view consumes the same data.
+U.designBridge={text=text,rect=rect,line=line,refreshCache=refreshCache,quote=quote,forecastFor=forecastFor,
+    direction=direction,number=number,stateOf=stateOf,newsLabel=newsLabel,newsColor=newsColor,settings=settings,
+    contractCats=contractCats,contractCatLabels=contractCatLabels,contractSorts=contractSorts,contractSortLabels=contractSortLabels,
+    contractStatuses=contractStatuses,contractStatusLabels=contractStatusLabels,orderFilters=orderFilters,orderFilterLabels=orderFilterLabels,
+    receiverLabels=receiverLabels,feasibilityLabels=feasibilityLabels,contractLabel=contractLabel,contractWindow=contractWindow,
+    comparisonMarket=comparisonMarket,searchContext=searchContext,report=report}

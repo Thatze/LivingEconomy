@@ -1,6 +1,6 @@
-# Development – 0.5.6.4
+# Development – 0.5.7.5
 
-This is a GPL-3.0-only hotfix source package reconstructed from the complete
+This GPL-3.0-only source package extends 0.5.6.4, previously reconstructed from the complete
 Lua runtime and assets of the compatible 0.5.6.3 game release. The previous
 standalone developer ZIP was inaccessible during this update; its extra
 historical test fixtures and developer tooling are not included. The full
@@ -17,7 +17,7 @@ they are not actual game exchange rates. No tests run inside the GIANTS engine.
 ## Build
 
 Run `python3 tools/build.py`. The output is `dist/FS25_LivingEconomy.zip`. Only
-the original runtime files and public documentation enter the playable archive.
+the runtime files and public documentation enter the playable archive.
 Do not place the source archive in the mod folder.
 
 ## Currency architecture
@@ -32,7 +32,7 @@ https://gdn.giants-software.com/documentation_scripting_fs25.php?category=43&cla
 
 ## Manual acceptance
 
-On backed-up saves in FS25 1.25.1.0 and 1.26.0.0, check that 0.5.6.4 loads; change
+On backed-up saves in FS25 1.25.1.0 and 1.26.0.0, check that 0.5.7.5 loads; change
 the currency in the game settings to USD, GBP and EUR and reopen the Agricultural
 Market. Compare the same good's price with the native prices menu; inspect
 forecasts, graph ticks, news, realized sales, offered and accepted contracts,
@@ -40,3 +40,48 @@ penalty confirmation and settlement. Check a completed contract's payout against
 the base game's account change. Repeat with both German and English.
 Multiplayer remains disabled. No native acceptance was performed in this build
 environment.
+
+
+## UI rework / native validation
+
+`scripts/AgrarMarketDesign.lua` implements the approved 1600 × 900 dashboard
+design using native drawing primitives across the entire free native menu canvas, reserving the tab rail and bottom controls. It is intentionally separate from economy/contract computation and
+the legacy renderer. The latter is retained as a fallback; look for
+`UI_DESIGN_FALLBACK` in log.txt if the older interface unexpectedly appears.
+A new file is listed before MarketIntegration in modDesc.xml.
+
+The HUD icon is obtained from the registered native fill type's
+`hudOverlayFilename`; no game textures are bundled. Distinct overlay handles
+are cached lazily and released through the frame detach path. Missing or
+unreadable textures use a small neutral placeholder. The original white
+menu icon is a transparent 64×64 ARGB8888 DDS.
+
+The render harness in tests/ui_design.lua checks 26 states per language and per viewport (standard, ultrawide, compact, screenshot geometry and fallback) using
+real simulation fixtures and mocked native primitives. It checks text bounds, pairwise label intersections, inherited renderer state, overview peas and regional supply captions,
+no fallback, cache reuse and release, contract acceptance and map marking,
+dropdown input and report export. This does not verify exact appearance or
+texture availability in GIANTS. Native font metrics, resolution and game
+UI scale may vary. Native validation: open each main section and subview on
+1.25.1.0 and 1.26.0.0, including mod-map commodities. Test 1080p/1440p,
+game UI scaling, mouse and keyboard, long product/buyer/station names,
+currency, contract settlement, save/reload and screenshot/inspect log.txt.
+
+The 0.5.7.5 viewport deliberately ignores padding in the native paging element.
+Native paging/tab-list geometry determines the left edge; the native menu button
+container is inferred from validated bottom-strip bounds and button ancestors.
+When no such bounds are available, the fallback matches the 2048 × 1152
+screenshot (134 px navigation rail, 42 px native bottom strip). The right and
+top edges are flush, with no safety margin. Neutral canvas color is #222222.
+The rail and native controls must be checked in-game at varied UI scales.
+
+In 0.5.7.3, directional icons were native line primitives, including disabled
+page controls, flow diagrams and footer key hints. Shared KPI cards reserve
+at least 14 design units of bottom padding for measured secondary text.
+
+In 0.5.7.5, original vector direction/point masks are area-sampled at four
+subpixels per dimension, grouped into horizontal runs and cached by physical
+pixel size. The native filled rectangle renderer draws the masks on whole
+screen pixels. The font/texture/diagonal-line rendering dependencies for these
+icons are gone. The active renderer reports `UI_GLYPH_RENDERER` once per cache
+lifetime. The market chart still uses a shared live-price endpoint; model
+band interpolation and forecast calculations are unchanged.
