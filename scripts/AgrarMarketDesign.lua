@@ -6,7 +6,8 @@ local U=LEAgrarMarketUI
 local B=U.designBridge
 local D,E,W,L,C,Chart,Locale=LEMarketUIData,LEMarketEngine,LEWorldMarket,LELiveMarket,LEMarketContracts,LEMarketChart,LEMarketLocale
 local function T(de,en) if Locale.isGerman() then return de end;return en or Locale.t(de) end
-local tabs={T('Übersicht'),T('Warenmärkte'),T('Nachrichten'),T('Landwirtschaft'),T('Industrie'),T('Verträge'),T('Einstellungen')}
+local tabs={T('Übersicht'),T('Warenmärkte'),T('Nachrichten'),T('Landwirtschaft'),T('Industrie'),T('Verträge'),T('Einstellungen'),T('Mein Hof','My farm')}
+local tabOrder={1,2,3,4,5,6,8,7}
 local rawDraw,rawDetach,rawClick,rawSelect=U.draw,U.detach,U.click,U.select
 function U.select(u,name) rawSelect(u,name);u.marketListInitialised=false end
 local unpackV=table.unpack or unpack
@@ -190,6 +191,24 @@ local function fit(s,sz,w,b,min,maxH)
     end
     return s,sz
 end
+-- GIANTS may batch font and image draws separately from filled rectangles.
+-- A popup painted last is therefore not sufficient to hide the table's text.
+-- While a dropdown is open, defer the underlying foreground and submit only
+-- elements outside the popup. This also covers labels drawn before its anchor.
+local pendingForeground
+local function overlaps(a,b)
+    return a.x<b.x+b.w and a.x+a.w>b.x and a.y<b.y+b.h and a.y+a.h>b.y
+end
+local function flushForeground(popup)
+    local queue=pendingForeground;pendingForeground=nil
+    if not queue then return end
+    for _,v in ipairs(queue) do if not popup or not overlaps(v,popup) then v.draw() end end
+end
+local function drawTextCell(x,y,s,sz,c,b,left,right,maxH)
+    if type(setTextClipArea)=='function' then setTextClipArea(X(left),Y(y+maxH+1),X(right),Y(y-1)) end
+    B.text(X(x),Y(topAligned and y or y+sz*.94),sz*YS,s,co(c),b)
+    if type(setTextClipArea)=='function' then setTextClipArea(0,0,1,1) end
+end
 local function txt(x,y,s,sz,c,b,w,align,min,maxH)
     sz=sz or 15;maxH=maxH or sz+2
     -- Every label gets its own horizontal cell, including labels without an
@@ -200,9 +219,32 @@ local function txt(x,y,s,sz,c,b,w,align,min,maxH)
     s,sz=fit(s,sz,math.max(0,w-4),b,min,maxH);local sw=width(s,sz,b)
     if s=='' then return end
     if align=='right' then x=x-sw-2 elseif align=='center' then x=x-sw/2 end
-    if type(setTextClipArea)=='function' then setTextClipArea(X(left),Y(y+maxH+1),X(right),Y(y-1)) end
-    B.text(X(x),Y(topAligned and y or y+sz*.94),sz*YS,s,co(c),b)
-    if type(setTextClipArea)=='function' then setTextClipArea(0,0,1,1) end
+    if pendingForeground then
+        -- Skip an entire intersecting label, including a small safety margin
+        -- for glyph bearings. Never submit covered text even if native clipping
+        -- is unavailable or the engine renders its font batch after rectangles.
+        pendingForeground[#pendingForeground+1]={x=x-2,y=y-2,w=sw+4,h=math.max(maxH,height(s,sz,b))+4,
+            draw=function()drawTextCell(x,y,s,sz,c,b,left,right,maxH)end}
+    else drawTextCell(x,y,s,sz,c,b,left,right,maxH) end
+end
+-- Native center/middle alignment centers the key legend itself (including
+-- the real glyph bearings), not an estimated top-left font rectangle.
+local function keycapText(x,y,w,h,label)
+    local value,sz=fit(label,12,w-8,true,10,h-6)
+    if type(setTextAlignment)=='function' and type(setTextVerticalAlignment)=='function' and RenderText and RenderText.ALIGN_CENTER~=nil and RenderText.VERTICAL_ALIGN_MIDDLE~=nil then
+        local c=co('white')
+        setTextAlignment(RenderText.ALIGN_CENTER);setTextVerticalAlignment(RenderText.VERTICAL_ALIGN_MIDDLE)
+        if setTextBold then setTextBold(true) end;setTextColor(unpackV(c))
+        if type(setTextClipArea)=='function' then setTextClipArea(X(x+2),Y(y+h-2),X(x+w-2),Y(y+2)) end
+        renderText(X(x+w/2),Y(y+h/2),sz*YS,value)
+        if type(setTextClipArea)=='function' then setTextClipArea(0,0,1,1) end
+        setTextAlignment(RenderText.ALIGN_LEFT)
+        local v=topAligned and RenderText.VERTICAL_ALIGN_TOP or RenderText.VERTICAL_ALIGN_BASELINE
+        if v~=nil then setTextVerticalAlignment(v) end
+        if setTextBold then setTextBold(false) end;setTextColor(1,1,1,1)
+    else
+        txt(x+w/2,y+(h-height(value,sz,true))/2,value,sz,'white',true,w-4,'center',sz,h-4)
+    end
 end
 local function wrap(str,sz,w,b)
     local a,cur={},'';for word in tostring(str or ''):gmatch('%S+') do
@@ -234,7 +276,7 @@ end
 local function panel(x,y,w,h,fill) box(x,y,w,h,fill or 'panel','border',9) end
 local function hit(u,x,y,w,h,fn)
     local i=#u.hits+1;u.hits[i]={x=X(x),y=Y(y+h),w=w*XS,h=h*YS,action=fn}
-    if u.focus==i then ln(x+3,y+h-2,x+w-3,y+h-2,'green',2) end
+    if u.focus==i and not pendingForeground then ln(x+3,y+h-2,x+w-3,y+h-2,'green',2) end
     return i
 end
 local function btn(u,x,y,w,h,label,fn,style)
@@ -336,7 +378,7 @@ local function iconPath(name)
     local path=type(ft)=='table' and ft.hudOverlayFilename or nil
     iconPaths[name]=type(path)=='string' and path~='' and path or false;return iconPaths[name] or nil
 end
-local function goodIcon(name,x,y,size)
+local function drawGoodIcon(name,x,y,size)
     local path=iconPath(name)
     if path and type(createImageOverlay)=='function' and type(renderOverlay)=='function' then
         if icons[path]==nil then local ok,id=pcall(createImageOverlay,path);icons[path]=ok and type(id)=='number' and id>0 and id or false end
@@ -350,23 +392,44 @@ local function goodIcon(name,x,y,size)
     -- Neutral fallback is deliberately not a guessed crop image.
     box(x+7,y+7,size-14,size-14,'grid','border',3)
 end
+local function goodIcon(name,x,y,size)
+    if pendingForeground then
+        pendingForeground[#pendingForeground+1]={x=x,y=y,w=size,h=size,draw=function()drawGoodIcon(name,x,y,size)end}
+    else drawGoodIcon(name,x,y,size) end
+end
 function U.releaseDesignIcons() releaseIcons();releaseGlyphs() end
 function U.detach(m) U.releaseDesignIcons();return rawDetach(m) end
--- Name filters are dropdowns; paint options AFTER the view so nothing overlaps
--- the currently drawn table. Closing an open dropdown consumes outside clicks.
-local function dropdown(u,id,x,y,w,label,values,labels,current,fn)
-    box(x,y,w,38,'button','buttonBorder',6);txt(x+(w-20)/2,y+11,label,14,'white',true,w-34,'center',11);arrow(x+w-16,y+19,'down',15,'muted',true);hit(u,x,y,w,38,function()if u.designDrop==id then u.designDrop=nil else u.designDrop=id;u.focus=1 end end)
-    if u.designDrop==id then u.designDropData={id=id,x=x,y=y+40,w=w,values=values,labels=labels,current=current,fn=fn} end
+-- Dropdowns are modal within this page. Their final geometry is shared by
+-- foreground occlusion, panel drawing and hit testing.
+local function dropdown(u,id,x,y,w,label,values,labels,current,fn,limitRight)
+    box(x,y,w,38,'button','buttonBorder',6);txt(x+(w-20)/2,y+11,label,14,'white',true,w-34,'center',11);arrow(x+w-16,y+19,'down',15,'muted',true);hit(u,x,y,w,38,function()if u.designDrop==id then u.designDrop=nil else u.designDrop=id;u.designDropPage=1;u.focus=1 end end)
+    if u.designDrop==id then u.designDropData={id=id,x=x,y=y+40,w=w,values=values,labels=labels,current=current,fn=fn,limitRight=limitRight} end
 end
 local function drawDropdown(u)
-    local a=u.designDropData;if not a then u.designDrop=nil;return end
-    local w=math.max(a.w,230);local x=math.min(a.x,1560-w);local h=34;local y=math.min(a.y,820-(#a.values*h+10))
-    box(x,y,w,#a.values*h+10,'header','selectBorder',7);u.hits={};u.focus=math.max(1,math.min(u.focus,#a.values))
-    for i,v in ipairs(a.values) do local yy=y+5+(i-1)*h;if a.current==v then box(x+5,yy,w-10,h-2,'select',nil,4) end
-        txt(x+13,yy+8,a.labels[v] or tostring(v),14,a.current==v and 'green' or 'white',true,w-26)
-        hit(u,x+4,yy,w-8,h,function()u.designDrop=nil;u.focus=u.tab;a.fn(v)end)
+    local a=u.designDropData;if not a then flushForeground(nil);u.designDrop=nil;return end
+    local limit=a.limitRight or 1560
+    local w=math.max(a.w,230)
+    -- Fit the longest localized option, also at compact aspect ratios.
+    for _,v in ipairs(a.values)do w=math.max(w,math.ceil(width(a.labels[v] or tostring(v),14,true)+34))end
+    w=math.min(w,limit-55);local x=math.min(a.x,limit-w);local h=34
+    -- A large farm can have hundreds of fields. Keep the dropdown entirely
+    -- within the viewport and its hit zones modal, including page navigation.
+    local options={};local per=12;local paged=#a.values>14
+    local pages=paged and math.ceil(#a.values/per) or 1
+    local page=math.max(1,math.min(pages,u.designDropPage or 1));u.designDropPage=page
+    if paged and page>1 then options[#options+1]={label=T('Vorherige Seite','Previous page')..' · '..(page-1)..'/'..pages,page=page-1}end
+    local first=paged and (page-1)*per+1 or 1;local last=paged and math.min(#a.values,page*per) or #a.values
+    for i=first,last do local v=a.values[i];options[#options+1]={value=v,label=a.labels[v] or tostring(v)}end
+    if paged and page<pages then options[#options+1]={label=T('Nächste Seite','Next page')..' · '..(page+1)..'/'..pages,page=page+1}end
+    local ph=#options*h+10;local y=math.min(a.y,820-ph)
+    flushForeground({x=x,y=y,w=w,h=ph})
+    box(x,y,w,ph,'header','selectBorder',7);u.hits={};u.focus=math.max(1,math.min(u.focus,#options))
+    for i,opt in ipairs(options) do local yy=y+5+(i-1)*h;local selected=not opt.page and a.current==opt.value
+        if selected then box(x+5,yy,w-10,h-2,'select',nil,4) end
+        txt(x+13,yy+8,opt.label,14,selected and 'green' or opt.page and 'muted' or 'white',true,w-26)
+        hit(u,x+4,yy,w-8,h,function()if opt.page then u.designDropPage=opt.page;u.focus=1 else u.designDrop=nil;u.focus=u.tab;a.fn(opt.value)end end)
     end
-    u.designDropBounds={x=X(x),y=Y(y+#a.values*h+10),w=w*XS,h=(#a.values*h+10)*YS}
+    u.designDropBounds={x=X(x),y=Y(y+ph),w=w*XS,h=ph*YS}
 end
 function U.click(u,x,y)
     if u.designDrop and u.designDropBounds then
@@ -400,20 +463,20 @@ local function shell(u,s)
     txt(1390,24,s.enabled and T('Wirtschaft aktiv','Economy active') or T('Wirtschaft aus','Economy off'),16,'white',true,170)
     txt(1390,49,s.live and (T('Intervall','Interval')..' '..math.min(12,(s.live.slot or 0)+1)..' / 12') or T('Monatsmodell','Monthly model'),12,'muted',false,170)
     R(0,83,1600,59,'header');ln(0,142,1600,142,'border')
-    local w=1520/7
-    for i,label in ipairs(tabs) do local xx=40+(i-1)*w;txt(xx+w/2,104,label,17,u.tab==i and 'green' or 'muted',true,w-15,'center',13)
+    local w=1520/#tabs
+    for pos,i in ipairs(tabOrder) do local label=tabs[i];local xx=40+(pos-1)*w;txt(xx+w/2,104,label,17,u.tab==i and 'green' or 'muted',true,w-15,'center',13)
         if u.tab==i then R(xx+8,139,w-16,3,'green') end
-        hit(u,xx,83,w,58,function()if u.tab==3 and i~=3 then u.newsSelected=nil;u.readDetail=nil end;u.tab=i;u.focus=i;u.designDrop=nil;U.releaseSearch(u)end)
+        hit(u,xx,83,w,58,function()if u.tab==3 and i~=3 then u.newsSelected=nil;u.readDetail=nil end;u.tab=i;u.focus=pos;u.designDrop=nil;U.releaseSearch(u)end)
     end
     R(0,845,1600,55,'header');ln(0,845,1600,845,'border')
     local xx=40
     for _,v in ipairs({{'left','right',T('Navigation','Navigation')},{'up','down',T('Auswählen')},{'Enter',nil,T('Bestätigen','Confirm')}}) do
         local kw=v[2] and 56 or width(v[1],13,true)+17;box(xx,861,kw,24,'button','buttonBorder',4)
         if v[2] then arrow(xx+15,873,v[1],20,'white',true);arrow(xx+41,873,v[2],20,'white',true)
-        else txt(xx+kw/2,866,v[1],12,'white',true,kw,'center') end
+        else keycapText(xx,861,kw,24,v[1]) end
         txt(xx+kw+8,866,v[3],13,'muted');xx=xx+kw+width(v[3],13,false)+33
     end
-    txt(1463,867,'Living Economy 0.5.7.5',12,'muted',false,450,'right')
+    txt(1463,867,'Living Economy 0.5.8.1',12,'muted',false,450,'right')
     box(1481,861,36,24,'button','buttonBorder',4);txt(1499,866,'Esc',12,'white',true,36,'center');txt(1524,866,T('Zurück','Back'),12,'muted',false,70)
 end
 local function spark(g,x,y,w,h)
@@ -589,7 +652,7 @@ local function balance(u,s,name,g,f)
         panel(370,437,1190,389);title(390,454,T('Warenbilanz · letzter abgeschlossener Monat'))
         if not settled then para(390,494,W.ledgerApplies(s,name) and T('Erste Mengenabrechnung steht aus. Einen Spielmonat abwarten.') or T('Für diese Ware existiert noch keine vollständige Mengenbilanz. Preis- und Industrieindizes sind weiterhin verfügbar.'),1130,16,'muted',false,4);return end
         local direct=(g.directConsumerUsed or 0)+(g.directIndustryUsed or 0)
-        rows(390,485,557,{{T('Handelslager zu Beginn'),litres(g.tradeOpening)},{T('KI-Angebot / geliefert'),litres(g.tradeOffer)..' / '..litres(g.virtualSold)},{T('Spieler: Handel / direkt'),litres(g.tradePlayer)..' / '..litres((g.directConsumerReceived or 0)+(g.directIndustryReceived or 0))},{T('Bedarf / tatsächlich gedeckt'),litres(g.lastDesired)..' / '..litres(g.virtualBought)},{T('Ungedeckter Bedarf'),litres(g.virtualUnmet),g.virtualUnmet>0 and 'red' or 'green'},{T('Abfluss aus der Region'),litres(g.tradeExport)},{T('Handelslager am Ende'),litres(g.tradeStock)},{T('Hoflager / Erzeugung'),litres(g.farmStock)..' / '..litres(g.lastHarvest)}},37)
+        rows(390,485,557,{{T('Handelslager zu Beginn'),litres(g.tradeOpening)},{T('KI-Angebot / geliefert'),litres(g.tradeOffer)..' / '..litres(g.virtualSold)},{T('Spieler: Handel / direkt'),litres(g.tradePlayer)..' / '..litres((g.directConsumerReceived or 0)+(g.directIndustryReceived or 0))},{T('Bedarf / tatsächlich gedeckt'),litres(g.lastDesired)..' / '..litres(g.virtualBought)},{T('Ungedeckter Bedarf'),litres(g.virtualUnmet),g.virtualUnmet>0 and 'red' or 'green'},{T('Export / Import','Export / import'),litres(g.tradeExport)..' / '..litres(g.tradeImports or 0)},{T('Handelslager am Ende'),litres(g.tradeStock)},{T('Hoflager / Erzeugung'),litres(g.farmStock)..' / '..litres(g.lastHarvest)}},37)
         title(968,485,T('Erwartete Warenströme'));txt(968,512,T('Keine garantierten Mengen','No guaranteed quantities'),12,'muted')
         for i,h in ipairs({1,3,6})do local v=f and f[h] and f[h].flow;local y=544+(i-1)*69;txt(968,y,'+'..h..' M · '..(v and litres(v.stock) or '–'),16,'white',true,550);txt(968,y+23,T('Bedarf')..' '..litres(v and v.desired)..' · '..T('Fehlbedarf')..' '..litres(v and v.unmet),13,'muted',false,570)end
         txt(968,772,T('Direkt gedeckt','Directly fulfilled')..': '..litres(direct),13,'muted',false,560);return
@@ -758,10 +821,10 @@ local function contracts(u,s)
     end
     panel(40,280,930,546);panel(986,280,574,546)
     search(u,'searchContracts',54,294,310,T('Ware oder Auftraggeber suchen','Search commodity or buyer')..' …')
-    dropdown(u,'contractCat',374,294,150,B.contractCatLabels[u.contractCategory or 'all'],B.contractCats,B.contractCatLabels,u.contractCategory or 'all',function(v)u.contractCategory=v;reset()end)
+    dropdown(u,'contractCat',374,294,150,B.contractCatLabels[u.contractCategory or 'all'],B.contractCats,B.contractCatLabels,u.contractCategory or 'all',function(v)u.contractCategory=v;reset()end,954)
     local fl=own and B.contractStatusLabels or B.orderFilterLabels;local fv=own and (u.contractStatus or 'all') or (u.contractFilter or 'all')
-    dropdown(u,'contractFilter',534,294,202,fl[fv],own and B.contractStatuses or B.orderFilters,fl,fv,function(v)if own then u.contractStatus=v else u.contractFilter=v end;reset()end)
-    dropdown(u,'contractSort',746,294,208,T('Sort.: ')..B.contractSortLabels[u.contractSort or 'gap'],B.contractSorts,B.contractSortLabels,u.contractSort or 'gap',function(v)u.contractSort=v;reset()end)
+    dropdown(u,'contractFilter',534,294,202,fl[fv],own and B.contractStatuses or B.orderFilters,fl,fv,function(v)if own then u.contractStatus=v else u.contractFilter=v end;reset()end,954)
+    dropdown(u,'contractSort',746,294,208,T('Sort.: ')..B.contractSortLabels[u.contractSort or 'gap'],B.contractSorts,B.contractSortLabels,u.contractSort or 'gap',function(v)u.contractSort=v;reset()end,954)
     local source=own and C.init(s) or m:contractOffers();local farm=own and m:contractFarm() or nil;local list;local cache=u.contractOfferListCache
     if not own and cache and cache.source==source and cache.query==u.searchContracts and cache.category==u.contractCategory and cache.sort==u.contractSort and cache.filter==u.contractFilter then list=cache.rows
     else list=U.contractRows(s,source,u.searchContracts,u.contractCategory,u.contractSort,own and u.contractStatus or nil,farm,not own and u.contractFilter or nil);if not own then u.contractOfferListCache={source=source,query=u.searchContracts,category=u.contractCategory,sort=u.contractSort,filter=u.contractFilter,rows=list}end end
@@ -798,16 +861,17 @@ local function contracts(u,s)
     local result=u.contractResult
     local function mark()local _,msg=m:contractMapMark(c,true);u.contractResult=msg end
     if own then
-        local net,penalty=C.invoice(c);local fee=c.technicalHold==1 and 0 or math.max(0,c.amount-c.delivered)*c.price/1000*.1
+        local net,penalty=C.invoice(c);local fee=c.technicalHold==1 and 0 or math.max(0,(c.minAmount or c.amount)-c.delivered)*c.price/1000*.1
         local r=ratio(c.delivered,c.amount);txt(1004,581,T('LIEFERFORTSCHRITT','DELIVERY PROGRESS'),12,'muted',true,400);txt(1542,581,pct0(r),14,'green',true,100,'right');bar(1004,608,538,r,'green',10)
         txt(1004,625,T('Geliefert','Delivered')..' '..litres(c.delivered),12,'muted',false,260);txt(1542,625,T('Offen')..' '..litres(math.max(0,c.amount-c.delivered)),12,'muted',false,260,'right')
         local expected=net or (c.status=='settled' and c.settlement or c.delivered*c.price/1000)
         rows(1004,649,538,{{c.status=='settled' and T('Gebucht','Booked') or T('Teilerlös','Partial proceeds'),money(expected,2)},{T('Strafe bei Kündigung','Cancellation penalty'),money(c.financial==1 and (c.status=='settled' and c.penalty or penalty or fee) or nil),'amber'}},30)
-        if c.installments then txt(1004,715,T('Monatsrate: ')..litres(c.amount/c.installments)..' · '..T('jetzt offen: ','currently due: ')..litres(C.due(c,s.month)),12,'muted',false,538)
+        if c.installments then txt(1004,715,T('Monatsrate: ')..litres(c.amount/c.installments)..' · '..T('Ausgezahlt: ','Paid: ')..money(c.ratePaid or 0),12,'muted',false,538)
+        elseif c.minAmount then txt(1004,715,T('Mindestmenge: ','Minimum: ')..litres(c.minAmount),12,'muted',false,538)
         elseif c.technicalHold==1 then txt(1004,715,T('Technischer Halt · straffrei kündbar'),12,'amber',true,538)
         elseif c.status=='historical' then txt(1004,715,T('Alte Testlieferung: keine nachträgliche Geldbuchung.'),12,'muted',false,538)
         else local rel=C.relation(s,c.farm,c.buyer or c.station);txt(1004,715,T('Vertrauen: ')..D.num(rel.score),12,'muted',false,538)end
-        if c.status=='completed' or c.status=='expired' or c.status=='cancelled' then btn(u,1004,774,264,38,T('Vertrag abrechnen'),function()u.contractResult=m:contractCommand('settle',c.id)end,'primary')
+        if net~=nil then btn(u,1004,774,264,38,T('Vertrag abrechnen'),function()u.contractResult=m:contractCommand('settle',c.id)end,'primary')
         elseif c.status=='active' then
             btn(u,1004,734,264,29,u.confirmCancel==c.id and (T('Bestätigen: ')..money(fee)..' '..T('Strafe','penalty')) or (T('Vertrag kündigen','Cancel contract')..' · '..money(fee)),function()if u.confirmCancel==c.id then u.contractResult=m:contractCommand('cancel',c.id);u.confirmCancel=nil else u.confirmCancel=c.id end end,'danger')
             if c.offerId then btn(u,1004,774,264,38,s.contractPriority==c.id and T('Priorität entfernen') or T('Lieferpriorität'),function()u.contractResult=m:contractCommand('priority',c.id)end,'primary')end
@@ -816,10 +880,11 @@ local function contracts(u,s)
         txt(1004,610,T('HOFPLANUNG','FARM PLANNING'),12,'muted',true,320);tag(1360,606,B.feasibilityLabels[c.feasibility] or T('Offen'),c.feasibility=='stock' and 'green' or nil,182)
         local d={{T('Erkannter / freier Vorrat','Detected / free stock'),c.stockKnown and (litres(c.stockAmount)..' / '..litres(c.stockFree)) or T('Vorrat unbekannt')}}
         if c.planBaseHa then d[#d+1]={T('Fläche: Basis / Intensiv','Area: base / intensive'),n(c.planBaseHa,2,' ha')..' / '..n(c.planIntensiveHa,2,' ha')};d[#d+1]={T('Hof frei','Farm available'),n(c.freeArea,2,' ha')}
+        elseif c.minAmount then d[#d+1]={T('Mindestmenge','Minimum quantity'),litres(c.minAmount)}
         elseif c.installments then d[#d+1]={T('Monatsrate: '),litres(c.amount/c.installments)..' · '..c.installments..' '..T('Monate','months')}
         elseif c.planHa then d[#d+1]={T('Planung'),n(c.planHa,2,' ha')..' · '..litres(c.planYield)..'/ha'}
         else d[#d+1]={T('Freies regionales Budget: '),litres(c.gap)}end
-        rows(1004,632,538,d,29);txt(1004,733,T('10 % Strafe auf Fehlmenge'),12,'muted',false,538)
+        rows(1004,632,538,d,29);txt(1004,722,T('Treuebonus: ','Loyalty bonus: ')..pct(c.loyaltyPct or 0)..' · '..T('10 % Strafe auf Fehlmenge'),12,'muted',false,538)
         btn(u,1004,774,264,38,T('Vertrag annehmen'),function()
             for i,o in ipairs(m:contractOffers(true))do if c.offerId and o.offerId==c.offerId or not c.offerId and same(c,o) and o.created==c.created and C.start(o)==C.start(c) and o.deadline==c.deadline and math.abs(o.price-c.price)<.01 then u.contractResult=m:contractCommand('accept',i);u.contractView='own';reset();u.contractItem=m.contractSelected;return end end
             u.contractResult=T('Angebot geändert – bitte neu auswählen');u.offerItem=nil
@@ -840,12 +905,184 @@ local function settings(u,s)
         end
     end
     panel(40,694,1520,76);title(58,709,T('Support und Diagnose','Support and diagnostics'));txt(58,738,u.exportResult or T('Diagnosebericht lokal exportieren, ohne das Spiel zu verlassen.'),13,'muted',false,1220);btn(u,1313,713,229,38,T('Testbericht exportieren'),function()u.exportResult=u.manager:batchTest('report')end,'primary')
-    box(40,785,1520,41,'tagAmber','buttonBorder',7);txt(55,798,T('Öffentliche Alpha · Kein freigegebener Multiplayer-Betrieb. Spielstand vor einem Update sichern.','Public alpha · Multiplayer not supported. Back up your savegame before updating.'),13,'amber',false,1250);txt(1540,798,'0.5.7.5',13,'amber',false,200,'right')
+    box(40,785,1520,41,'tagAmber','buttonBorder',7);txt(55,798,T('Öffentliche Alpha · Kein freigegebener Multiplayer-Betrieb. Spielstand vor einem Update sichern.','Public alpha · Multiplayer not supported. Back up your savegame before updating.'),13,'amber',false,1250);txt(1540,798,'0.5.8.1',13,'amber',false,200,'right')
 end
-local views={overview,markets,news,farming,industry,contracts,settings}
+local function farmView(u,s)
+    local F=LEFarmEconomy;local m=u.manager
+    local data,survey,farm
+    if m.farmSnapshot then data,survey,farm=m:farmSnapshot() else data,survey,farm=F.plan(s,1,{farms={},yields={}},{}),{farmAreas={},farmFields={}},1 end
+    pagehead(T('Mein Hof','My farm'),T('Bestände, Ernteplanung, Liefertermine und Wirtschaftlichkeit','Inventory, crop planning, deliveries and profitability'))
+    if not farm then txt(55,255,T('Kein eigener Hof erkannt','No owned farm detected'),17,'muted',true,700);return end
+    local mode=u.farmMode or 'stock';local tabs={{'stock',T('Bestände','Inventory')},{'fields',T('Felder & Anbau','Fields & crops')},{'calendar',T('Lieferkalender','Delivery calendar')},{'profit',T('Rentabilität','Profitability')},{'companies',T('Unternehmen','Companies')},{'alerts',T('Alarme','Alerts')}}
+    local entries={};for _,v in ipairs(tabs)do local k=v[1];entries[#entries+1]={k,v[2],function()u.farmMode=k;u.farmOffset=0;u.farmSelected=nil;u.designDrop=nil;U.releaseSearch(u)end}end
+    segment(u,40,232,entries,mode,1520)
+    local owned=survey.farmAreas and survey.farmAreas[farm]
+    local planned=0;local proceeds=0;for _,r in ipairs(data)do planned=planned+r.hectares;proceeds=proceeds+r.value end
+    metrics(40,284,1520,{{T('Hoffläche','Farm area'),n(owned,2,' ha'),T('Erkannte Feldfläche','Detected field area')},{T('Anbauplanung','Crop plan'),n(planned,2,' ha'),T('Nur Planung · keine Feldänderung','Planning only · no field changes'),owned and planned>owned+.001 and 'amber' or 'white'},{T('Offene Vertragswerte','Outstanding contract value'),money(proceeds),T('Maximalwert vor Vertragsstrafen','Maximum before penalties')}})
+    panel(40,397,1520,429)
+    local list={};local filtered=mode=='stock' or mode=='fields' or mode=='profit' or mode=='alerts'
+    local per=filtered and 5 or 6;local ownFields=mode=='fields' and not u.farmCropPlan
+    local prefix=ownFields and 'Fields' or mode=='fields' and 'Crops' or mode=='stock' and 'Stock' or mode=='profit' and 'Profit' or 'Alerts'
+    local searchField='searchFarm'..prefix;local filterKey='farmFilter'..prefix;local sortKey='farmSort'..prefix
+    local filter=u[filterKey] or (mode=='stock' and 'stock' or 'all')
+    local sort=u[sortKey] or (mode=='alerts' and 'watched' or 'name')
+    local function reset()u.farmOffset=0;u.designDrop=nil;U.releaseSearch(u)end
+    local filterValues,filterLabels,sortValues,sortLabels
+    if mode=='stock' then
+        filterValues={'stock','all','free','reserved','harvest','empty','unknown'}
+        filterLabels={stock=T('Ist-Bestand','In stock'),all=T('Alle Waren','All commodities'),free=T('Freier Vorrat','Available stock'),reserved=T('Vertraglich gebunden','Reserved for contracts'),harvest=T('Erntepotenzial','Harvest potential'),empty=T('Erkannt · leer','Detected · empty'),unknown=T('Vorrat unbekannt','Stock unknown')}
+        sortValues={'name','stock','free','reserved','harvest'}
+        sortLabels={name=T('Name A–Z','Name A–Z'),stock=T('Vorrat (abst.)','Stock (highest)'),free=T('Frei (abst.)','Available (highest)'),reserved=T('Gebunden (abst.)','Reserved (highest)'),harvest=T('Erntepotenzial (abst.)','Harvest potential (highest)')}
+    elseif ownFields then
+        filterValues={'all','assigned','unassigned','growing'};filterLabels={all=T('Alle eigenen Felder','All owned fields'),assigned=T('Zugewiesen','Assigned'),unassigned=T('Nicht zugewiesen','Unassigned'),growing=T('Mit Erntepotenzial','With harvest potential')}
+        sortValues={'name','area','fruit','plan'};sortLabels={name=T('Feldnummer','Field number'),area=T('Fläche (abst.)','Area (highest)'),fruit=T('Aktuelle Frucht A–Z','Current crop A–Z'),plan=T('Geplante Frucht A–Z','Planned crop A–Z')}
+    elseif mode=='fields' then
+        filterValues={'all','planned','growing','unplanned'};filterLabels={all=T('Alle Feldfrüchte','All field crops'),planned=T('Geplante Früchte','Planned crops'),growing=T('Aktuell angebaut','Currently grown'),unplanned=T('Nicht geplant','Not planned')}
+        sortValues={'name','area','yield','harvest'};sortLabels={name=T('Name A–Z','Name A–Z'),area=T('Planfläche (abst.)','Planned area (highest)'),yield=T('Ertrag/ha (abst.)','Yield/ha (highest)'),harvest=T('Nächste Ernte','Next harvest')}
+    elseif mode=='profit' then
+        filterValues={'all','planned','growing','stock','profitable','priced'};filterLabels={all=T('Alle Feldfrüchte','All field crops'),planned=T('Geplante Früchte','Planned crops'),growing=T('Aktuell angebaut','Currently grown'),stock=T('Im Lager','In stock'),profitable=T('Positiver Deckungsbeitrag','Positive margin'),priced=T('Mit Marktpreis','With market price')}
+        sortValues={'name','margin','gross','price','yield','cost'};sortLabels={name=T('Name A–Z','Name A–Z'),margin=T('Deckungsbeitrag (abst.)','Margin (highest)'),gross=T('Erlös/ha (abst.)','Revenue/ha (highest)'),price=T('Preis (abst.)','Price (highest)'),yield=T('Ertrag/ha (abst.)','Yield/ha (highest)'),cost=T('Kosten/ha (aufst.)','Cost/ha (lowest)')}
+    elseif mode=='alerts' then
+        filterValues={'all','active','watched','target'};filterLabels={all=T('Alle Waren','All commodities'),active=T('Aktive Alarme','Active alerts'),watched=T('Beobachtete Waren','Watched commodities'),target=T('Mit Zielpreis','With price target')}
+        sortValues={'watched','name','target'};sortLabels={watched=T('Aktive zuerst','Active first'),name=T('Name A–Z','Name A–Z'),target=T('Zielpreis (abst.)','Target price (highest)')}
+    end
+    if filtered then
+        local fieldMode=mode=='fields'
+        search(u,searchField,58,408,fieldMode and 390 or 602,ownFields and T('Feld oder Frucht suchen …','Search fields or crops …') or T('Ware suchen …','Search commodity …'))
+        local fx=fieldMode and 460 or 674;local fw=fieldMode and 310 or 410;local sx=fx+fw+12;local sw=fieldMode and 465 or 446
+        dropdown(u,'farmFilter'..prefix,fx,408,fw,filterLabels[filter] or filterLabels.all,filterValues,filterLabels,filter,function(v)u[filterKey]=v;reset()end,1542)
+        dropdown(u,'farmSort'..prefix,sx,408,sw,sortLabels[sort] or sortLabels.name,sortValues,sortLabels,sort,function(v)u[sortKey]=v;reset()end,1542)
+        if fieldMode then btn(u,1262,408,280,38,ownFields and T('Anbauplanung öffnen','Open crop plan') or T('Eigene Felder','Owned fields'),function()u.farmCropPlan=ownFields;reset()end,'primary')end
+    end
+    local function cropTitle(name)return name and D.title(name) or '' end
+    local function stockFilter(r)
+        if filter=='stock' then return (r.stock or 0)>0 elseif filter=='free' then return (r.free or 0)>0 elseif filter=='reserved' then return r.committed>0 elseif filter=='harvest' then return r.potential>0 elseif filter=='empty' then return r.stock==0 elseif filter=='unknown' then return r.stock==nil end
+        return true
+    end
+    local function cropFilter(r)
+        if filter=='planned' then return r.hectares>0 elseif filter=='growing' then return r.grown elseif filter=='unplanned' then return r.hectares<=0 elseif filter=='stock' then return (r.stock or 0)>0 end;return true
+    end
+    local function alertFilter(r)
+        if filter=='active' then return r.watch or r.target>0 elseif filter=='watched' then return r.watch elseif filter=='target' then return r.target>0 end;return true
+    end
+    local function harvest(r)local _,h=L.planning(s,r.good,survey.sow);return h end
+    if mode=='calendar' then
+        for _,c in ipairs(C.init(s))do if c.farm==farm and (c.status=='active' or c.status=='completed' or c.status=='expired')then list[#list+1]=c end end
+        table.sort(list,function(a,b)if a.deadline==b.deadline then return a.id<b.id end;return a.deadline<b.deadline end)
+    elseif mode=='companies' then
+        local seen={};for out,b in pairs(s.business or {})do local name=C.companyName(s,out);seen[name]=true;list[#list+1]={name=name,out=out,b=b,rel=C.relation(s,farm,name)}end
+        for key,r in pairs(s.contractRelations or {})do local pre=tostring(farm)..':';if key:sub(1,#pre)==pre then local name=key:sub(#pre+1);if not seen[name]then list[#list+1]={name=name,rel=r}end end end
+        table.sort(list,function(a,b)return a.name<b.name end)
+    elseif ownFields then
+        local validFields={};for _,r in ipairs(F.fields(survey,farm))do validFields[tostring(r.id)]=true end
+        for _,r in ipairs(survey.farmFields and survey.farmFields[farm] or {}) do
+            local assigned=validFields[tostring(r.id)] and F.assignment(s,farm,r.id) or nil
+            if (filter=='all' or filter=='assigned' and assigned or filter=='unassigned' and not assigned or filter=='growing' and (r.potential or 0)>0) and U.matchesSearch(u[searchField],r.id,T('Feld ','Field ')..r.id,r.good,cropTitle(r.good),assigned,cropTitle(assigned)) then
+                list[#list+1]={id=r.id,ha=r.ha,good=r.good,potential=r.potential,assigned=assigned}
+            end
+        end
+        table.sort(list,function(a,b)local x,y
+            if sort=='area' and a.ha~=b.ha then return a.ha>b.ha end
+            if sort=='fruit' then x,y=cropTitle(a.good),cropTitle(b.good) elseif sort=='plan' then x,y=cropTitle(a.assigned),cropTitle(b.assigned)end
+            if x and x~=y then return x<y end;local i,j=tonumber(a.id),tonumber(b.id);if i and j and i~=j then return i<j end;return tostring(a.id)<tostring(b.id)
+        end)
+    else
+        for _,r in ipairs(data)do
+            if U.matchesSearch(u[searchField],D.title(r.good),r.good) and (mode=='stock' and stockFilter(r) or (mode=='fields' or mode=='profit') and r.yield and r.yield>0 and cropFilter(r) or mode=='alerts' and alertFilter(r)) then list[#list+1]=r end
+        end
+        if mode=='profit' then
+            -- Compute a single batch of projected harvest prices per UI revision
+            -- and candidate set; sorting compares exactly the displayed values.
+            local names={};for _,r in ipairs(list)do names[#names+1]=r.good end;table.sort(names)
+            local key=tostring(m.uiRevision or 0)..':'..s.month..':'..tostring(s.forecastEnabled)..':'..table.concat(names,',')
+            local cache=u.farmProfitCache
+            if not cache or cache.key~=key then
+                local requests={};for _,r in ipairs(list)do local v=quote(u,r.good);if v then requests[r.good]={price=v,months=harvest(r) or 6}end end
+                cache={key=key,prices=W.harvestPrices(s,requests)};u.farmProfitCache=cache
+            end
+            local out={};for _,r in ipairs(list)do r.future=cache.prices[r.good];r.gross,r.cost,r.margin=F.economics(r.good,r.yield,r.future);r.cost=r.cost or F.cost(r.good,r.yield)
+                if (filter~='profitable' or r.margin and r.margin>0) and (filter~='priced' or r.future~=nil)then out[#out+1]=r end end;list=out
+        elseif mode=='fields' then for _,r in ipairs(list)do r.harvest=harvest(r)end end
+        local function value(r)
+            if mode=='stock' then return ({stock=r.stock,free=r.free,reserved=r.committed,harvest=r.potential})[sort]
+            elseif mode=='fields' then return ({area=r.hectares,yield=r.yield,harvest=r.harvest})[sort]
+            elseif mode=='profit' then return ({margin=r.margin,gross=r.gross,price=r.future,yield=r.yield,cost=r.cost})[sort]
+            elseif mode=='alerts' then if sort=='watched' then return (r.watch or r.target>0) and 1 or 0 elseif sort=='target' then return r.target end end
+        end
+        table.sort(list,function(a,b)
+            local x,y=value(a),value(b)
+            if x~=y then if x==nil then return false elseif y==nil then return true end;if sort=='cost' or mode=='fields' and sort=='harvest' then return x<y else return x>y end end
+            local aa,bb=U.sortName(D.title(a.good)),U.sortName(D.title(b.good));if aa~=bb then return aa<bb end;return a.good<b.good
+        end)
+    end
+    local top=filtered and 470 or 420;local start=filtered and 486 or 450;local line=filtered and 48 or 49
+    local function hdr(x,v,w)txt(x,top,v,12,'muted',true,w)end
+    if mode=='calendar' then hdr(58,T('WARE / KÄUFER','COMMODITY / BUYER'),350);hdr(520,T('LIEFERFENSTER','DELIVERY WINDOW'),330);hdr(875,T('JETZT / REST','DUE / REMAINING'),285);hdr(1230,T('AUSGEZAHLT','PAID'),200)
+    elseif mode=='companies' then hdr(58,T('UNTERNEHMEN','COMPANY'),440);hdr(525,T('VERTRAUEN / BONUS','TRUST / BONUS'),275);hdr(825,T('KAPAZITÄT / AUSLASTUNG','CAPACITY / UTILISATION'),330);hdr(1190,T('ENTWICKLUNG','DEVELOPMENT'),350)
+    elseif ownFields then hdr(58,T('FELD','FIELD'),220);hdr(290,T('FLÄCHE','AREA'),200);hdr(520,T('AKTUELLE FRUCHT','CURRENT CROP'),350);hdr(880,T('GEPLANTE FRUCHT','PLANNED CROP'),315);hdr(1200,T('ERNTEPOTENZIAL','HARVEST POTENTIAL'),330)
+    elseif mode=='fields' then hdr(58,T('FRUCHT','CROP'),300);hdr(440,T('NOMINALER ERTRAG / HA','NOMINAL YIELD / HA'),420);hdr(875,T('GEPLANTE FLÄCHE','PLANNED AREA'),360);hdr(1190,T('FELDZUORDNUNG','FIELD ASSIGNMENT'),350)
+    elseif mode=='profit' then hdr(58,T('FRUCHT','CROP'),300);hdr(440,s.forecastEnabled and T('PROGNOSEPREIS / ERTRAG','FORECAST PRICE / YIELD') or T('MARKTPREIS / ERTRAG','MARKET PRICE / YIELD'),320);hdr(830,T('ERLÖS / KOSTEN','REVENUE / COST'),350);hdr(1220,T('DECKUNGSBEITRAG / HA','MARGIN / HA'),320)
+    elseif mode=='alerts' then hdr(58,T('WARE','COMMODITY'),340);hdr(465,T('MARKTPREIS','MARKET PRICE'),320);hdr(800,T('ZIELPREIS / 1.000 L','TARGET / 1,000 L'),430)
+    else hdr(58,T('WARE','COMMODITY'),300);hdr(410,T('ERKANNTER VORRAT','DETECTED STOCK'),300);hdr(720,T('GEBUNDEN / FREI','RESERVED / FREE'),400);hdr(1180,T('ERNTEPOTENZIAL','HARVEST POTENTIAL'),360)end
+    ln(58,start-3,1542,start-3,'border')
+    local off=math.min(u.farmOffset or 0,math.max(0,math.floor((#list-1)/per)*per));u.farmOffset=off
+    local function cell(x,y,v,w,c)txt(x,y,v,15,c or 'white',true,w,nil,11)end
+    local assignFields=mode=='fields' and not ownFields and F.fields(survey,farm) or {}
+    for i=1,math.min(per,#list-off)do local r=list[off+i];local y=start+(i-1)*line
+        if mode=='calendar' then
+            cell(58,y+4,D.title(r.good),420);txt(58,y+25,Locale.buyer(r.buyer or r.station,D.title),12,'muted',false,420)
+            cell(520,y+12,B.contractWindow(r),340);cell(875,y+12,(s.month>=C.start(r) and s.month<=r.deadline and litres(C.requiredDue(r,s.month)) or '–')..' / '..litres(math.max(0,r.amount-r.delivered)),345)
+            cell(1230,y+12,money((r.ratePaid or 0)+(r.status=='settled' and r.settlement or 0)),303,'green')
+        elseif mode=='companies' then
+            cell(58,y+4,Locale.buyer(r.name,D.title),445);if r.out then txt(58,y+25,D.title(r.out),12,'muted',false,435)end
+            cell(525,y+12,D.num(r.rel.score)..' · +'..D.num(C.loyalty(s,farm,r.name),1)..' %',275,'green')
+            local b=r.b;cell(825,y+12,b and (pct0(F.capacity(s,{out=r.out}))..' / '..pct0(b.utilisation)) or '–',330)
+            cell(1190,y+12,b and b.effective and b.effective>s.month and (pct0(b.nextFactor)..' · '..D.date(b.effective)) or T('Kein Ausbau geplant','No expansion planned'),350,b and b.effective and 'green' or 'muted')
+        elseif ownFields then
+            cell(58,y+12,T('Feld ','Field ')..r.id,220);cell(290,y+12,n(r.ha,2,' ha'),210);cell(520,y+12,r.good and D.title(r.good) or '–',345);cell(880,y+12,r.assigned and D.title(r.assigned) or '–',305,r.assigned and 'green' or 'muted');cell(1200,y+12,litres(r.potential),330)
+        else
+            goodIcon(r.good,58,y+9,27);cell(94,y+12,D.title(r.good),290)
+            if mode=='fields' then
+                cell(440,y+4,litres(r.yield)..'/ha',420);txt(440,y+25,r.harvest and (T('Ernte: ','Harvest: ')..D.date(s.month+r.harvest)) or T('Erntefenster unbekannt','Harvest window unknown'),12,'muted',false,420)
+                cell(875,y+4,n(r.hectares,2,' ha'),280,r.hectares>0 and 'green' or nil)
+                txt(875,y+25,r.manualArea>0 and T('Manuelle Altplanung','Legacy manual plan') or r.assignedCount>0 and (T('Felder: ','Fields: ')..table.concat(r.assignedIds or {},', ')) or T('Keine Felder','No fields'),12,'muted',false,290)
+                local values,labels={},{};local chosen
+                if r.manualArea>0 then values[#values+1]='clearManual';labels.clearManual=T('Manuelle Fläche löschen','Clear manual acreage')end
+                for _,f in ipairs(assignFields)do local id='field:'..tostring(f.id);local assigned=F.assignment(s,farm,f.id);values[#values+1]=id
+                    local suffix=assigned==r.good and T(' · zugewiesen (entfernen)',' · assigned (remove)') or assigned and (T(' · ersetzen: ',' · replace: ')..D.title(assigned)) or ''
+                    labels[id]=T('Feld ','Field ')..f.id..' · '..n(f.ha,2,' ha')..suffix
+                    if assigned==r.good then chosen=id end
+                end
+                if #values>0 then
+                    -- Each selection toggles the chosen field or reassigns it
+                    -- from its previous planned crop. The total is recalculated.
+                    dropdown(u,'farmAssign:'..r.good,1190,y+4,350,T('Feld zuweisen','Assign field'),values,labels,chosen,function(v)
+                        if v=='clearManual' then F.profile(s,farm,r.good).hectares=0 else F.assignField(s,farm,survey,v:sub(7),r.good)end
+                    end,1542)
+                else txt(1190,y+13,T('Keine zuweisbaren Felder','No assignable fields'),14,'muted',false,350)end
+            elseif mode=='profit' then
+                cell(440,y+12,money(r.future)..' / '..litres(r.yield),380);cell(830,y+12,money(r.gross)..' / '..money(r.cost),365);cell(1220,y+12,money(r.margin),320,r.margin and (r.margin>0 and 'green' or 'amber') or 'muted')
+            elseif mode=='alerts' then
+                if r.watch then txt(94,y+29,T('Beobachtet','Watched'),10,'green',false,290)end;hit(u,58,y,355,47,function()s.goods[r.good].watch=r.watch and 0 or 1 end)
+                local price=quote(u,r.good);cell(465,y+12,money(price),300);cell(800,y+12,r.target>0 and money(r.target) or T('Aus','Off'),230)
+                btn(u,1050,y+6,140,32,'− 5 %',function()local p=F.profile(s,farm,r.good);p.target=math.max(0,(p.target>0 and p.target or price or 0)*.95);p.above=0 end)
+                btn(u,1200,y+6,140,32,'+ 5 %',function()local p=F.profile(s,farm,r.good);p.target=(p.target>0 and p.target or price or 0)*1.05;p.above=0 end)
+                btn(u,1350,y+6,190,32,T('Ziel löschen','Clear target'),function()local p=F.profile(s,farm,r.good);p.target=0;p.above=0 end)
+            else
+                cell(410,y+12,litres(r.stock),300);cell(720,y+12,litres(r.committed)..' / '..litres(r.free),410);cell(1180,y+12,litres(r.potential),360)
+            end
+        end
+        ln(58,y+line-1,1542,y+line-1,'border')
+    end
+    if #list==0 then txt(58,start+16,filtered and T('Keine Treffer · Suche oder Filter ändern.','No matches · change the search or filter.') or T('Keine Daten verfügbar','No data available'),15,'muted',false,900) end
+    local note=mode=='profit' and ((not s.forecastEnabled and T('Aktueller Marktpreis; direkte Standardkosten, ohne Pacht, Maschinen, Lohn oder Nebenprodukte.','Current market price; standard direct costs, excludes rent, machinery, labor and by-products.')) or T('Schätzung zum nächsten Erntefenster (sonst +6 M); direkte Standardkosten, ohne Pacht, Maschinen, Lohn oder Nebenprodukte.','Estimate for next harvest (otherwise +6m); standard direct costs, excludes rent, machinery, labor and by-products.')) or mode=='stock' and T('Erkannte Lager; lose Ballen, Fahrzeuge und unbekannte Lager sind nicht vollständig enthalten. Reservierung ist eine Planungsgröße.','Detected storage; loose bales, vehicles and unknown storage may be missing. Reservations are planning estimates.') or mode=='companies' and T('Virtuelle Firmen; neue Angebote enthalten bis zu 8 % Treuebonus. Kapazitätsänderungen werden angekündigt.','Virtual companies; new offers include up to 8% loyalty bonus. Capacity changes are announced.') or mode=='fields' and T('Nur Planung: je Feld eine Frucht. Auswahl entfernt oder ersetzt die Zuordnung; erste Zuweisung ersetzt eine manuelle Altfläche.','Planning only: one crop per field. Selecting removes or replaces the assignment; first assignment replaces legacy manual acreage.') or mode=='calendar' and T('Monatsraten werden bei vollständiger Rate gebucht; letzte Rate bei Abschluss.','Completed monthly installments are paid; final installment at settlement.') or T('Zielpreis- und Liefererinnerungen erfolgen im Spiel.','Target-price and delivery reminders appear in game.')
+    txt(58,757,note,12,'muted',false,1470);pageNav(u,58,787,1484,off,#list,per,function(v)u.farmOffset=v end)
+end
+
+local views={overview,markets,news,farming,industry,contracts,settings,farmView}
 local function redesigned(u)
     local s=u.manager.state;if not s then return end;if u.searchBinding and u.searchBinding:getContextName()~=B.searchContext then U.releaseSearch(u)end
-    viewport(u);resetText(true);B.refreshCache(u);u.hits={};u.designDropData=nil;u.designDropBounds=nil;shell(u,s)
+    viewport(u);resetText(true);B.refreshCache(u);u.hits={};u.designDropData=nil;u.designDropBounds=nil;pendingForeground=u.designDrop and {} or nil;shell(u,s)
     if not s.enabled and u.tab~=7 then pagehead(T('Living Economy ist deaktiviert'),T('Aktiviere den dynamischen Markt in den Einstellungen.'));btn(u,40,254,265,38,T('Zu den Einstellungen'),function()u.tab=7 end,'primary')
     else views[u.tab](u,s)end
     drawDropdown(u);if u.focus>#u.hits then u.focus=1 end
@@ -854,5 +1091,5 @@ end
 function U.draw(u)
     if not u.designFailed then local ok,err=pcall(redesigned,u);if ok then return end;u.designFailed=tostring(err);B.report('DESIGN_FALLBACK',u.designFailed)end
     -- A renderer/API mismatch must not stop the economy or native contract actions.
-    u.designDrop=nil;u.designDropBounds=nil;resetText(false);return rawDraw(u)
+    pendingForeground=nil;u.designDrop=nil;u.designDropBounds=nil;resetText(false);if u.tab==8 then u.tab=1 end;return rawDraw(u)
 end

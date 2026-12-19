@@ -1,6 +1,6 @@
 -- Isolated self-tests shipped with the existing runtime.
 g_languageShort="en"
-for _,name in ipairs({'MarketLocale','MarketEngine','WorldMarket','LiveMarket','MarketChart','MarketContracts','MarketUIData','AgrarMarketUI'}) do dofile('scripts/'..name..'.lua') end
+for _,name in ipairs({'MarketLocale','MarketEngine','WorldMarket','LiveMarket','MarketChart','MarketContracts','FarmEconomy','MarketUIData','AgrarMarketUI'}) do dofile('scripts/'..name..'.lua') end
 local groups={
  {"World",LEWorldMarket,{"selftest","audit","industryAudit","ledgerAudit","stockAudit","farmAudit","stageAudit"}},
  {"Live",LELiveMarket,{"audit","forageAudit"}},

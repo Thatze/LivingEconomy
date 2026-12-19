@@ -1,5 +1,40 @@
 # Changelog
 
+## v0.5.8.1 — My Farm filters and field assignment
+
+- Added inventory search, actual-stock default, status filters and descending quantity sorts.
+- Added separate owned-field and crop-plan searches and contextual filters/sorts.
+- Replaced manual crop acreage steppers with a paginated owned-field assignment dropdown; automatic hectare totals, per-field exclusive assignments, reassignment, removal, and optional legacy manual-area clearing.
+- Saved field assignment metadata with backward-compatible existing save loading; missing/unowned or ambiguous fields are excluded from totals.
+- Added profitability search, crop/status filters, sorting by displayed values, and shared batch forecast projection.
+- Added searchable/filterable alerts and status/target sorting.
+- Expanded bilingual renderer/interaction and XML persistence tests; no economy or payout balancing changes.
+
+## v0.5.8.0 — Farm planning and business economy
+
+- New bilingual My Farm dashboard: detected inventory/fields, crop plan, delivery calendar, illustrative margins, companies, and price alerts.
+- Up to 8% fixed loyalty premium on newly generated offers; existing signed prices remain immutable.
+- Automatic payment of fulfilled recurring installments; final settlement deducts prior payments.
+- Harvest framework orders with minimum and maximum quantities, and penalties on the missing minimum.
+- Persistent virtual producer accounts and delayed bounded capacity expansion/contraction; anticipated input demand may generate procurement offers.
+- Physically conserved, bounded external imports and surplus exports.
+- Smoothed price signals for simulated annual crop allocation.
+- Save metadata and native notification integration; compatibility migration at next monthly boundary for in-progress older saves.
+- 3 × 100-year model regression scenarios, 20 paired crisis scenarios and expanded UI/persistence/contract tests. Native gameplay acceptance pending; singleplayer alpha.
+
+## v0.5.7.7 — Dropdown foreground isolation (2026-12-18)
+
+- Prevent covered labels and item icons from being submitted to the native renderer while a dropdown is open.
+- Correct layering for contract category, order type, own-contract status and sorting menus.
+- Fit menu width to localized option labels; keep popup bounds inside the contract list; preserve modal focus, selection and outside-click dismissal.
+- Add dropdown regression tests in both languages and five viewport configurations.
+- No economy, contract, payment or save-format changes.
+
+## v0.5.7.6 — Center the Enter key legend (2026-12-18)
+
+- Center Enter horizontally and vertically within its footer keycap using native text alignment; retain measured fallback.
+- No other layout or simulation changes.
+
 ## v0.5.7.5 — Pixel-aligned direction icons (2026-12-18)
 
 - Replace directional icon textures and diagonal-line fallbacks with cached, supersampled native pixel masks.

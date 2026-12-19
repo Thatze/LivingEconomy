@@ -1,4 +1,4 @@
-# Development – 0.5.7.5
+# Development – 0.5.8.1
 
 This GPL-3.0-only source package extends 0.5.6.4, previously reconstructed from the complete
 Lua runtime and assets of the compatible 0.5.6.3 game release. The previous
@@ -32,7 +32,7 @@ https://gdn.giants-software.com/documentation_scripting_fs25.php?category=43&cla
 
 ## Manual acceptance
 
-On backed-up saves in FS25 1.25.1.0 and 1.26.0.0, check that 0.5.7.5 loads; change
+On backed-up saves in FS25 1.25.1.0 and 1.26.0.0, check that 0.5.7.7 loads; change
 the currency in the game settings to USD, GBP and EUR and reopen the Agricultural
 Market. Compare the same good's price with the native prices menu; inspect
 forecasts, graph ticks, news, realized sales, offered and accepted contracts,
@@ -66,7 +66,7 @@ UI scale may vary. Native validation: open each main section and subview on
 game UI scaling, mouse and keyboard, long product/buyer/station names,
 currency, contract settlement, save/reload and screenshot/inspect log.txt.
 
-The 0.5.7.5 viewport deliberately ignores padding in the native paging element.
+The 0.5.7.6 viewport deliberately ignores padding in the native paging element.
 Native paging/tab-list geometry determines the left edge; the native menu button
 container is inferred from validated bottom-strip bounds and button ancestors.
 When no such bounds are available, the fallback matches the 2048 × 1152
@@ -78,10 +78,44 @@ In 0.5.7.3, directional icons were native line primitives, including disabled
 page controls, flow diagrams and footer key hints. Shared KPI cards reserve
 at least 14 design units of bottom padding for measured secondary text.
 
-In 0.5.7.5, original vector direction/point masks are area-sampled at four
+In 0.5.7.6, original vector direction/point masks are area-sampled at four
 subpixels per dimension, grouped into horizontal runs and cached by physical
 pixel size. The native filled rectangle renderer draws the masks on whole
 screen pixels. The font/texture/diagonal-line rendering dependencies for these
 icons are gone. The active renderer reports `UI_GLYPH_RENDERER` once per cache
 lifetime. The market chart still uses a shared live-price endpoint; model
 band interpolation and forecast calculations are unchanged.
+
+In 0.5.7.6, the Enter keycap uses native center/middle alignment and restores
+the normal left/top text state after rendering. A measured fallback is used if
+the native alignment constants are unavailable.
+
+### Dropdown foreground isolation (0.5.7.7)
+
+When a dropdown is requested, underlying text and native commodity icons are queued until its popup geometry is known. Elements intersecting the popup are not submitted; uncovered elements and the popup options are then drawn normally. This avoids dependence on cross-batch ordering between native font/image/rectangle drawing. An intersecting label is temporarily hidden as a whole; the next closed frame restores it. Modal hit zones and the rendered popup use the same bounds. Tests exercise all six popup variants (offers and own contracts) at five viewport configurations in both languages, validating submitted foreground, option labels, selection, dismissal and restoration. Native engine verification is still required.
+
+
+## Farm and business model (0.5.8.0)
+
+`scripts/FarmEconomy.lua` implements persistent virtual business state, bounded external trade,
+smoothed crop price signals, read-only farm planning and persistent alerts. It is intentionally
+not a real-world accounting or regional input-output model. Financial flows into the player's
+farm remain handled by the existing guarded native settlement hook. Company capital/margin
+are normalized virtual variables, not player cash. The local industry and consumer reserves
+remain pooled at regional level; no native placeable capacity changes.
+
+`texlua tests/farm_economy.lua` tests installment idempotence, framework minimums, loyalty,
+immutable offers, target alerts, forecast isolation, delayed expansion and mid-month replay.
+`texlua tests/longrun.lua all` runs the model audit (three scenarios of 1,200 months).
+`texlua tests/crisis_audit.lua` runs controlled paired crash-recovery tests. The baseline
+audit was run on version 0.5.7.7 before development. See the accompanying logs and report.
+The 100-year tests use synthetic station and field-area inputs, not actual maps or the GIANTS engine.
+
+Native acceptance: test a backed-up save with outstanding recurring contracts and a saved
+mid-month checkpoint; inspect My Farm/alerts, accept a framework lot and settle its minimum,
+deliver a full recurring installment, reload and verify that cash is unchanged after reloading,
+and verify future orders from an expanding company. Try English and German game languages.
+
+## My Farm navigation (0.5.8.1)
+
+Field assignments are stored as optional `livingEconomy.business.fieldPlan(i)` records with farm, stable ID and crop. The computed acreage uses only unambiguous currently owned field IDs from the survey; assignment changes never mutate native objects. Older manual acreage is replaced only upon assigning that crop or explicitly clearing it. The batch harvest-price lookup uses the existing ensemble and current-quote adjustment; no changed market dynamics. Tests exercise search/filter/sort, modal popup paging and exclusive allocation.

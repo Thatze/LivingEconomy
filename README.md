@@ -1,6 +1,6 @@
 # Living Economy for Farming Simulator 25
 
-**First public alpha · v0.5.7.5 · PC singleplayer · GPL-3.0**
+**Public alpha · v0.5.8.1 · PC singleplayer · GPL-3.0**
 
 Living Economy adds a simulated agricultural economy to Farming Simulator 25. Rather than simply changing prices at random, it models regional agriculture, supply, industrial demand, final consumers, inventory and seasonal production. Sell now, store your harvest, plan a new crop or agree to a fixed-price delivery: your decisions interact with a changing market.
 
@@ -8,15 +8,28 @@ Living Economy adds a simulated agricultural economy to Farming Simulator 25. Ra
 
 > This is the first public alpha, not a fully validated stable release. This build targets both FS25 1.25.1.0 and 1.26.0.0 (modDesc 116). Earlier development builds were tested on FS25 1.25.1.0 on Illschwang. Native testing on 1.26.0.0 and broader map/mod compatibility checks are still required. Currency follows the game setting (EUR, USD or GBP) using the native formatter; simulation values and payments are unchanged. The mod supports German and English; it follows the game language at startup (other languages use English). Multiplayer is deliberately disabled.
 
-## New in 0.5.7.5 — pixel-aligned icons
+## New in 0.5.8.1 — My Farm navigation and field assignment
 
-Pagination, navigation controls and flow arrows now use resolution-aware, supersampled pixel masks drawn with native filled rectangles, independent of texture loading and font support. Footer direction hints use larger separated chevrons. The market chart has one live-price origin for history and forecast, a warmer subdued model band, and consistently spaced forecast dashes. Stored monthly observations and forecast calculations are unchanged. All KPI cards retain their previous bottom padding.
+- Inventory opens with actual positive stock only. Search by localized commodity name or ID; filter available, reserved, harvest potential, detected empty, unknown or all goods; sort by name or descending quantity.
+- Both the owned-field list and crop plan have independent searches, filters and sorting. Assign a real owned field directly to a planned crop via the paginated **Assign field** dropdown. Re-selecting removes an assignment; selecting another crop reassigns it. A field counts only once. The plan sum is calculated from detected field areas and updates immediately.
+- Field assignments persist in the save. Only detected owned fields with an unambiguous stable ID contribute. A missing or no-longer-owned field contributes no area; its saved assignment is retained in case the field returns. Legacy manual acreage is retained until the first actual assignment of a given crop, which replaces that crop's manual acreage; it can also be explicitly cleared.
+- Profitability has search, actual/planned crop, stock, positive margin and valid price filters, and sorting by margin, revenue, projected price, yield, direct costs or name. Batch harvest-price projections use the same forecast model; if forecasts are off, the current spot price is used.
+- Alerts have independent search, filters by active/watch/target and target/name ordering.
+- These are planning and navigation changes; no native planting, field ownership, real stock, prices, contract terms or simulation balancing are changed.
 
-The dashboard fills the entire available menu canvas from the native tab rail to the right screen edge, from the top to the native bottom controls. The background and neutral cards now use LS25-style charcoal gray; green accents and the separated text/value cells of the redesign are retained.
+## New in 0.5.8.0 — Farm planning and regional business
+- **My Farm:** detected owned fields and storage, nominal harvest potential, outstanding contract quantities, free estimated stock, a manual crop plan, delivery calendar and direct-cost margin estimates. Planning never plants or changes the real fields.
+- **Trade relationships:** completed orders build trust with persistent virtual buyers. After at least three completed contracts, positive trust adds up to 8% to newly published fixed prices. Existing offers and signed contracts retain their terms.
+- **Recurring and framework contracts:** completed installments are booked automatically, with the final installment included in manual settlement. Selected harvest framework contracts require 60% of their maximum volume; the player may settle after reaching the minimum. Penalties apply to the missing minimum.
+- **Regional industry:** virtual producers track a normalized operating margin, utilization and accumulated capital. Sustained success can increase capacity; persistent poor utilization/profitability can reduce it. Changes have a six-month advance notice and may generate future input-procurement offers funded by existing order budgets.
+- **External trade:** limited imports address regional shortages, while controlled surplus exports remove real simulated stock. All flows remain conserved. The historical monthly commodity balance displays import/export volumes.
+- **Alerts:** watch news, configure price targets and receive native delivery-window and installment notifications.
+- **Crop response:** annual virtual acreage planning uses a smoothed long-term price signal in addition to current prices.
+- **Persistence:** farm plans, price targets, company state and paid installments are saved. The new physical business model starts at the next monthly boundary if an in-progress legacy month has to be replayed. Back up your save before upgrading.
 
-All seven sections use the charcoal-gray dashboard layout: overview, commodity markets (including balance, stock planning and forecasts), news, agriculture, industry, contracts and settings. Commodity lists and details resolve icons from the game's registered fill types (including supported multifruits); unavailable icons use a neutral placeholder. The native menu has a new white three-bar icon. Contracts are before Settings in the mod.
+The dashboard retains the 0.5.7.7 native-rendered interface and now includes eight sections, with contracts and My Farm before Settings. English and German are supplied in the same game ZIP. The estimates use nominal yield and indicative direct costs, not the actual total cost of ownership or a guaranteed harvest. Detected storage excludes unrecognized storage, loose bales and vehicles; capacity expansion applies only to the virtual economy.
 
-The renderer uses native menu input and the existing simulation data. No changes were made to contract pricing, payouts, economic calculations, save format or multiplayer support. Existing saves do not require migration. The old renderer remains an automatic fallback if the redesigned renderer encounters an unexpected engine error. Native-engine acceptance on both game versions is still outstanding.
+The 100-year synthetic model audits and native renderer mocks are included in the source package. Native game testing is still necessary; multiplayer and other-mod compatibility testing are deferred.
 
 ## What it adds
 

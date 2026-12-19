@@ -67,6 +67,8 @@ local function articleBody(x,y,width,article)
 end
 function U.new(manager) return {manager=manager,tab=1,selected='WHEAT',offset=0,newsPage=0,filter='all',industryOffset=0,range=12,showForecast=true,hits={},focus=1,searchMarket='',searchIndustry=''} end
 local function fold(s) return (tostring(s or ''):lower():gsub('Ä','ä'):gsub('Ö','ö'):gsub('Ü','ü'):gsub('ä','ae'):gsub('ö','oe'):gsub('ü','ue'):gsub('ß','ss')) end
+U.sortName=fold
+function U.matchesSearch(query,...) local q=fold(query);if q=='' then return true end;for i=1,select('#',...)do if fold(select(i,...)):find(q,1,true)then return true end end;return false end
 function U.filterNames(names,query) local a={}; local q=fold(query); for _,n in ipairs(names) do if q=='' or fold(D.title(n)):find(q,1,true) or fold(n):find(q,1,true) then a[#a+1]=n end end; return a end
 -- Isolate menu action events while typing, like GIANTS TextInputElement.
 -- Own context only; never revert someone else's context.
@@ -82,12 +84,13 @@ function U.releaseSearch(u)
         report('SEARCH_CONTEXT','released')
     end
 end
+local farmSearchFields={searchFarmStock=true,searchFarmFields=true,searchFarmCrops=true,searchFarmProfit=true,searchFarmAlerts=true}
 function U.applySearch(u,field,value)
-    if (field~='searchMarket' and field~='searchIndustry' and field~='searchContracts') or type(value)~='string' then return false end
+    if (field~='searchMarket' and field~='searchIndustry' and field~='searchContracts' and not farmSearchFields[field]) or type(value)~='string' then return false end
     value=value:gsub('[%c]',' '):sub(1,48)
     -- Do not keep a partial UTF-8 character at the byte limit.
     if #value==48 then local i=48; while i>1 and value:byte(i)>=128 and value:byte(i)<192 do i=i-1 end; local b=value:byte(i); local len=b>=240 and 4 or b>=224 and 3 or b>=192 and 2 or 1; if i+len-1>48 then value=value:sub(1,i-1) end end
-    u[field]=value; if field=='searchMarket' then u.offset=0 elseif field=='searchContracts' then u.contractPage=0;u.offerItem=nil;u.contractItem=nil else u.industryOffset=0 end
+    u[field]=value; if farmSearchFields[field] then u.farmOffset=0;u.designDrop=nil;u.designDropBounds=nil elseif field=='searchMarket' then u.offset=0 elseif field=='searchContracts' then u.contractPage=0;u.offerItem=nil;u.contractItem=nil else u.industryOffset=0 end
     u.manager.uiRevision=(u.manager.uiRevision or 0)+1
     return true
 end
@@ -107,7 +110,7 @@ function U.beginSearch(u,field)
             u.searchDialogToken=nil
             if ok~=false and type(value)=='string' then U.applySearch(u,field,value); report('SEARCH_DIALOG','accepted',field,'length='..#value) else report('SEARCH_DIALOG','cancelled',field) end
         end
-        local title=field=='searchMarket' and T('Ware suchen') or field=='searchContracts' and T('Vertrag suchen') or T('Produkt suchen')
+        local title=field=='searchFarmFields' and (Locale.isGerman() and 'Feld oder Frucht suchen' or 'Search fields or crops') or farmSearchFields[field] and T('Ware suchen') or field=='searchMarket' and T('Ware suchen') or field=='searchContracts' and T('Vertrag suchen') or T('Produkt suchen')
         local ok,result
         if native then ok,result=pcall(TextInputDialog.show,accepted,u,u[field] or '',title)
         else ok,result=pcall(g_gui.showTextInputDialog,g_gui,{callback=accepted,target=u,defaultText=u[field] or '',text=title,dialogPrompt=title,imePrompt=title,maxCharacters=48}) end
@@ -612,7 +615,7 @@ local contractSorts={'gap','deadline','accept','name','value','premium','amount'
 local contractSortLabels={gap=T('Bedarf'),deadline=T('Lieferfrist'),accept=T('Annahmefrist'),name=T('Ware A–Z'),value=T('Auftragswert'),premium=T('Aufschlag'),amount=T('Menge')}
 local contractStatuses={'all','active','completed','settled','expired','cancelled','historical','settling'}
 local contractStatusLabels={all=T('Alle Status'),active=T('Offen'),completed=T('Abschlussbereit'),settled=T('Abgerechnet'),expired=T('Abgelaufen'),cancelled=T('Beendet'),historical=T('Alter Test'),settling=T('Prüfung nötig')}
-local contractKindLabels={procurement=T('Beschaffung'),private=T('Privat/Gewerbe'),recurring=T('Ratenvertrag'),harvest=T('Erntevorkontrakt'),processing=T('Verarbeitung'),stock=T('Lagerauftrag'),emergency=T('Eilauftrag'),flex=T('Flexibel'),legacy=T('Altvertrag'),long=T('6 Monate'),annual=T('12 Monate')}
+local contractKindLabels={framework=Locale.isGerman() and 'Rahmenvertrag' or 'Framework contract',procurement=T('Beschaffung'),private=T('Privat/Gewerbe'),recurring=T('Ratenvertrag'),harvest=T('Erntevorkontrakt'),processing=T('Verarbeitung'),stock=T('Lagerauftrag'),emergency=T('Eilauftrag'),flex=T('Flexibel'),legacy=T('Altvertrag'),long=T('6 Monate'),annual=T('12 Monate')}
 local sizeLabels={small=T('Klein'),medium=T('Mittel'),large=T('Groß'),farm=T('Hofgröße'),growth=T('Wachstum')}
 local function contractLabel(C,c)
     local label=contractKindLabels[C.kind(c)] or T('Liefervertrag')
@@ -621,8 +624,8 @@ local function contractLabel(C,c)
     return c.size and sizeLabels[c.size] and (label..' · '..sizeLabels[c.size]) or label
 end
 local function cycle(list,current) for i,v in ipairs(list) do if v==current then return list[i%#list+1] end end;return list[1] end
-local orderFilters={'all','harvest','procurement','private','emergency','recurring','stockReady','farmReady','growth','large'}
-local orderFilterLabels={all=T('Alle Aufträge'),harvest=T('Ernte'),procurement=T('Beschaffung'),private=T('Privat/Gewerbe'),emergency=T('Eilaufträge'),recurring=T('Ratenverträge'),stockReady=T('Aus Vorrat'),farmReady=T('Hof machbar'),growth=T('Wachstum'),large=T('Großaufträge')}
+local orderFilters={'all','harvest','procurement','private','emergency','recurring','framework','stockReady','farmReady','growth','large'}
+local orderFilterLabels={framework=Locale.isGerman() and 'Rahmenverträge' or 'Framework contracts',all=T('Alle Aufträge'),harvest=T('Ernte'),procurement=T('Beschaffung'),private=T('Privat/Gewerbe'),emergency=T('Eilaufträge'),recurring=T('Ratenverträge'),stockReady=T('Aus Vorrat'),farmReady=T('Hof machbar'),growth=T('Wachstum'),large=T('Großaufträge')}
 local receiverLabels={trade=T('Handelslager'),consumer=T('Direktverbrauch'),industry=T('Industriebestand')}
 local feasibilityLabels={stock=T('Aus Vorrat'),farm=T('Hofpotenzial'),growth=T('Wachstum'),unknown=T('Erfüllbarkeit offen')}
 -- Contract comparison prices are presentation-only. The original market

@@ -1,0 +1,94 @@
+SCENARIO small area=80 seed=921 months=1200 goods=15
+BARLEY price 0.900..1.441 mean 1.090 decade-change -1.1% short 12.2% longest 7m full 0.0% unmet-volume 4.0% import 1.6% export 0.0%
+BREAD price 0.955..1.246 mean 1.077 decade-change -4.7% short 0.0% longest 0m full 0.0% unmet-volume 0.0% import 0.0% export 0.0%
+CAKE price 0.911..1.247 mean 1.014 decade-change -8.4% short 0.0% longest 0m full 0.0% unmet-volume 0.0% import 0.0% export 0.0%
+CANOLA price 0.878..1.431 mean 1.064 decade-change -8.2% short 6.3% longest 6m full 0.0% unmet-volume 2.0% import 0.9% export 0.0%
+DRYGRASS_WINDROW price 0.915..1.474 mean 1.090 decade-change -6.0% short 10.5% longest 6m full 0.0% unmet-volume 3.7% import 1.7% export 0.0%
+EGG price 0.892..1.344 mean 1.056 decade-change -10.2% short 1.3% longest 6m full 0.0% unmet-volume 0.3% import 0.3% export 0.0%
+FLOUR price 0.886..1.241 mean 1.011 decade-change -12.1% short 3.4% longest 4m full 0.0% unmet-volume 0.4% import 0.0% export 0.0%
+GRASS_WINDROW price 0.881..1.406 mean 1.081 decade-change -5.9% short 7.2% longest 4m full 0.0% unmet-volume 2.6% import 1.3% export 0.0%
+MAIZE price 0.887..1.439 mean 1.078 decade-change -3.0% short 10.6% longest 8m full 0.0% unmet-volume 3.0% import 1.1% export 0.0%
+MILK price 0.896..1.400 mean 1.079 decade-change -8.5% short 8.8% longest 6m full 0.0% unmet-volume 2.2% import 1.7% export 0.3%
+OAT price 0.935..1.401 mean 1.077 decade-change -3.2% short 6.8% longest 6m full 0.0% unmet-volume 2.6% import 1.2% export 0.0%
+POTATO price 0.919..1.419 mean 1.070 decade-change -7.6% short 7.5% longest 5m full 0.0% unmet-volume 2.7% import 1.2% export 0.0%
+SILAGE price 0.901..1.461 mean 1.097 decade-change -5.8% short 10.8% longest 6m full 0.0% unmet-volume 3.9% import 1.8% export 0.0%
+STRAW price 0.921..1.436 mean 1.087 decade-change -10.3% short 7.8% longest 6m full 0.0% unmet-volume 3.3% import 1.5% export 0.0%
+WHEAT price 0.860..1.473 mean 1.092 decade-change -4.7% short 16.2% longest 8m full 0.0% unmet-volume 4.4% import 1.7% export 0.0%
+OAT contracts n=1069 mean=16928 max=84000 l area-factor-wheat 0.977..1.030
+FORECAST sampled=0 inside-band=0.0% MAPE=0.0% naive=0.0%
+STRESS forced shocks=0 recovered after event=0 sale-litres=0 duplicate offer/payout rejections=0 fixed-contract-gross=0
+COMPANY BREAD capacity 1.00 utilisation 0.74 margin 0.193
+COMPANY CAKE capacity 1.15 utilisation 0.74 margin 0.088
+COMPANY EGG capacity 1.15 utilisation 0.74 margin 0.021
+COMPANY FLOUR capacity 1.15 utilisation 0.75 margin 0.060
+COMPANY MILK capacity 1.15 utilisation 0.57 margin 0.148
+Conservation PASS; bounds PASS
+PAIRED ACREAGE price wheat high barley low: wheat allocation 1.145 barley 0.875
+Gross revenue benchmark (nominal yields * illustrative regional base quotes; before expenses):
+WHEAT	6750 currency/ha
+OAT	4845 currency/ha
+CANOLA	8410 currency/ha
+POTATO	16400 currency/ha
+SCENARIO medium area=320 seed=119 months=1200 goods=15
+BARLEY price 0.865..1.430 mean 1.066 decade-change -6.4% short 9.8% longest 5m full 0.0% unmet-volume 2.7% import 1.1% export 0.0%
+BREAD price 0.918..1.246 mean 1.017 decade-change -8.1% short 0.0% longest 0m full 0.0% unmet-volume 0.0% import 0.0% export 0.0%
+CAKE price 0.917..1.267 mean 1.015 decade-change -8.7% short 0.0% longest 0m full 0.0% unmet-volume 0.0% import 0.0% export 0.0%
+CANOLA price 0.895..1.443 mean 1.069 decade-change +1.3% short 6.2% longest 5m full 0.0% unmet-volume 2.4% import 1.1% export 0.0%
+DRYGRASS_WINDROW price 0.916..1.411 mean 1.097 decade-change +7.4% short 6.4% longest 6m full 0.0% unmet-volume 2.2% import 1.1% export 0.0%
+EGG price 0.913..1.345 mean 1.043 decade-change -9.8% short 1.1% longest 3m full 0.0% unmet-volume 0.2% import 0.2% export 0.0%
+FLOUR price 0.903..1.308 mean 1.018 decade-change -8.6% short 2.6% longest 4m full 0.0% unmet-volume 0.3% import 0.1% export 0.0%
+GRASS_WINDROW price 0.921..1.406 mean 1.083 decade-change +6.1% short 4.5% longest 5m full 0.0% unmet-volume 1.4% import 0.8% export 0.0%
+MAIZE price 0.881..1.453 mean 1.075 decade-change -2.6% short 9.8% longest 5m full 0.0% unmet-volume 2.8% import 1.1% export 0.0%
+MILK price 0.888..1.376 mean 1.069 decade-change +3.4% short 5.3% longest 6m full 0.0% unmet-volume 1.3% import 1.2% export 0.3%
+OAT price 0.883..1.428 mean 1.069 decade-change -5.0% short 7.8% longest 6m full 0.0% unmet-volume 3.4% import 1.5% export 0.0%
+POTATO price 0.928..1.379 mean 1.060 decade-change -5.1% short 5.8% longest 6m full 0.0% unmet-volume 1.9% import 0.9% export 0.0%
+SILAGE price 0.941..1.395 mean 1.100 decade-change +6.1% short 8.1% longest 6m full 0.0% unmet-volume 2.6% import 1.3% export 0.0%
+STRAW price 0.889..1.443 mean 1.081 decade-change -6.0% short 6.7% longest 5m full 0.0% unmet-volume 2.6% import 1.3% export 0.0%
+WHEAT price 0.914..1.453 mean 1.090 decade-change -3.0% short 12.9% longest 6m full 0.0% unmet-volume 3.3% import 1.3% export 0.0%
+OAT contracts n=1075 mean=29108 max=144000 l area-factor-wheat 0.980..1.032
+FORECAST sampled=60 inside-band=80.0% MAPE=3.1% naive=5.5%
+STRESS forced shocks=0 recovered after event=0 sale-litres=0 duplicate offer/payout rejections=0 fixed-contract-gross=0
+COMPANY BREAD capacity 1.15 utilisation 0.69 margin 0.114
+COMPANY CAKE capacity 1.15 utilisation 0.72 margin 0.137
+COMPANY EGG capacity 1.15 utilisation 0.68 margin 0.165
+COMPANY FLOUR capacity 1.15 utilisation 0.68 margin 0.136
+COMPANY MILK capacity 1.15 utilisation 0.49 margin 0.056
+Conservation PASS; bounds PASS
+PAIRED ACREAGE price wheat high barley low: wheat allocation 1.145 barley 0.875
+Gross revenue benchmark (nominal yields * illustrative regional base quotes; before expenses):
+WHEAT	6750 currency/ha
+OAT	4845 currency/ha
+CANOLA	8410 currency/ha
+POTATO	16400 currency/ha
+SCENARIO large-multifruit area=1280 seed=2718 months=1200 goods=16
+BARLEY price 0.895..1.391 mean 1.057 decade-change +2.3% short 6.9% longest 5m full 0.0% unmet-volume 1.8% import 0.7% export 0.0%
+BREAD price 0.943..1.269 mean 1.071 decade-change -4.4% short 0.0% longest 0m full 0.0% unmet-volume 0.0% import 0.0% export 0.0%
+CAKE price 0.919..1.242 mean 1.010 decade-change -9.1% short 0.0% longest 0m full 0.0% unmet-volume 0.0% import 0.0% export 0.0%
+CANOLA price 0.914..1.478 mean 1.093 decade-change +3.7% short 10.6% longest 6m full 0.0% unmet-volume 4.3% import 1.9% export 0.0%
+DRYGRASS_WINDROW price 0.906..1.421 mean 1.115 decade-change +7.9% short 15.9% longest 7m full 0.0% unmet-volume 6.2% import 2.7% export 0.0%
+EGG price 0.905..1.359 mean 1.024 decade-change -12.7% short 0.4% longest 3m full 0.0% unmet-volume 0.1% import 0.2% export 0.0%
+FLOUR price 0.918..1.367 mean 1.015 decade-change -13.0% short 5.9% longest 5m full 0.0% unmet-volume 0.7% import 0.0% export 0.0%
+GRASS_WINDROW price 0.903..1.452 mean 1.107 decade-change +5.2% short 8.3% longest 6m full 0.0% unmet-volume 3.2% import 1.7% export 0.0%
+MAIZE price 0.886..1.386 mean 1.052 decade-change +3.7% short 6.1% longest 6m full 0.0% unmet-volume 1.5% import 0.5% export 0.0%
+MILK price 0.904..1.413 mean 1.120 decade-change -2.1% short 13.6% longest 6m full 0.0% unmet-volume 3.5% import 2.9% export 0.2%
+OAT price 0.645..1.166 mean 0.952 decade-change -5.3% short 0.0% longest 0m full 0.0% unmet-volume 0.0% import 0.0% export 39.6%
+POTATO price 0.914..1.410 mean 1.067 decade-change +7.2% short 7.2% longest 6m full 0.0% unmet-volume 2.9% import 1.3% export 0.0%
+SILAGE price 0.955..1.444 mean 1.136 decade-change +8.5% short 17.3% longest 7m full 0.0% unmet-volume 6.6% import 2.8% export 0.0%
+STRAW price 0.907..1.402 mean 1.066 decade-change +7.0% short 4.4% longest 4m full 0.0% unmet-volume 1.5% import 0.9% export 0.0%
+WHEAT price 0.875..1.451 mean 1.087 decade-change -0.1% short 10.7% longest 5m full 0.0% unmet-volume 3.1% import 1.3% export 0.0%
+WINTERWHEAT price 0.922..1.397 mean 1.085 decade-change +3.9% short 8.3% longest 6m full 0.0% unmet-volume 3.1% import 1.4% export 0.0%
+OAT contracts n=1362 mean=25649 max=144000 l area-factor-wheat 0.976..1.051
+FORECAST sampled=0 inside-band=0.0% MAPE=0.0% naive=0.0%
+STRESS forced shocks=20 recovered after event=20 sale-litres=80312558 duplicate offer/payout rejections=100 fixed-contract-gross=1043106
+COMPANY BREAD capacity 1.00 utilisation 0.67 margin 0.128
+COMPANY CAKE capacity 1.15 utilisation 0.40 margin -0.000
+COMPANY EGG capacity 1.15 utilisation 0.68 margin 0.101
+COMPANY FLOUR capacity 1.15 utilisation 0.80 margin 0.165
+COMPANY MILK capacity 1.30 utilisation 0.19 margin -0.024
+Conservation PASS; bounds PASS
+PAIRED ACREAGE price wheat high barley low: wheat allocation 1.145 barley 0.875
+Gross revenue benchmark (nominal yields * illustrative regional base quotes; before expenses):
+WHEAT	6750 currency/ha
+OAT	4845 currency/ha
+CANOLA	8410 currency/ha
+POTATO	16400 currency/ha

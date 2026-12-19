@@ -1,7 +1,7 @@
 -- Run from repository root with texlua tests/currency.lua [en|de].
 local language=(arg and arg[1]) or 'en'
 g_languageShort=language
-local files={'MarketLocale','MarketEngine','WorldMarket','LiveMarket','MarketChart','MarketContracts','MarketUIData','AgrarMarketUI','AgrarMarketDesign','MarketIntegration'}
+local files={'MarketLocale','MarketEngine','WorldMarket','LiveMarket','MarketChart','MarketContracts','FarmEconomy','MarketUIData','AgrarMarketUI','AgrarMarketDesign','MarketIntegration'}
 for _,name in ipairs(files) do assert(loadfile('scripts/'..name..'.lua')) end
 local manager
 function addModEventListener(v) manager=v end

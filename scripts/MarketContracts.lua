@@ -319,7 +319,7 @@ function C.acceptLegacy(s,offer,board)
     s.contractSeq=s.contractSeq+1; local c={};for k,v in pairs(offer) do c[k]=v end
     c.id=s.contractSeq;c.acceptedMonth=s.month;c.status='active';c.delivered=0;c.nativePaid=0;c.shadowAdjustment=0;c.financial=1;c.withheld=0;c.settlement=0;c.penalty=0;c.technicalHold=0;list[#list+1]=c;return c
 end
-function C.expire(s) for _,c in ipairs(C.init(s)) do if c.status=='active' and s.month>c.deadline then c.status='expired' end end end
+function C.expire(s) for _,c in ipairs(C.init(s)) do if c.status=='active' and s.month>c.deadline then c.status=(c.minAmount and c.delivered>=c.minAmount-1e-6) and 'completed' or 'expired' end end end
 function C.find(s,id) for _,c in ipairs(C.init(s)) do if c.id==id then return c end end end
 function C.allocate(c,month,farm,station,good,litres,paid)
     if not c or c.status~='active' or month<C.start(c) or month>c.deadline or farm~=c.farm or station~=c.station or good~=c.good or not valid(litres) or litres<=0 or not valid(paid) or paid<=0 then return 0,0 end
@@ -332,6 +332,20 @@ end
 function C.relation(s,farm,station)
     C.init(s);local key=tostring(farm)..':'..station;local r=s.contractRelations[key]
     if not r then return {score=0,success=0,failed=0} end;return r
+end
+function C.loyalty(s,farm,buyer)
+    local r=C.relation(s,farm,buyer);return r.success>=3 and clamp(r.score*.08,0,8) or 0
+end
+function C.payRates(s,c,book)
+    if c.kind~='recurring' or not c.installments or c.financial~=1 or (c.status~='active' and c.status~='completed') then return false end
+    local fulfilled=math.min(c.installments-1,math.max(0,s.month-C.start(c)+1),math.floor(c.delivered/c.amount*c.installments+1e-8))
+    if fulfilled<=(c.paidInstallments or 0) then return false end
+    local cumulative=math.floor(c.amount*c.price/1000*fulfilled/c.installments*100+.5)/100
+    local delta=cumulative-(c.ratePaid or 0);if delta<0 then return false end
+    local before=c.status;c.status='settling';local ok,result=pcall(book,delta,c.farm)
+    if ok and result==false then c.status=before;return false end
+    if not ok or result~=true then return false end
+    c.ratePaid=cumulative;c.paidInstallments=fulfilled;c.status=before;return true,delta
 end
 function C.match(s,farm,station,good)
     local out={};for _,c in ipairs(C.init(s)) do
@@ -347,9 +361,10 @@ function C.commitDelivery(plan,litres,held)
     for _,v in ipairs(plan) do local c=v.c;c.delivered=math.min(c.amount,c.delivered+v.used);c.withheld=(c.withheld or 0)+held*v.used/litres;if c.delivered>=c.amount-1e-6 then c.delivered=c.amount;c.status='completed' end end
 end
 function C.invoice(c)
-    if c.financial~=1 or not ({completed=true,expired=true,cancelled=true})[c.status] then return nil end
-    local gross=c.delivered*c.price/1000;local penalty=(c.status=='completed' or c.technicalHold==1) and 0 or math.max(0,c.amount-c.delivered)*c.price/1000*.10
-    return math.floor((gross-penalty)*100+.5)/100,penalty,gross
+    local framework=c.kind=='framework' and c.minAmount and c.delivered>=c.minAmount-1e-6 and c.status=='active'
+    if c.financial~=1 or not (({completed=true,expired=true,cancelled=true})[c.status] or framework) then return nil end
+    local gross=c.delivered*c.price/1000;local penalty=(c.status=='completed' or framework or c.technicalHold==1) and 0 or math.max(0,(c.minAmount or c.amount)-c.delivered)*c.price/1000*.10
+    return math.floor((gross-penalty-(c.ratePaid or 0))*100+.5)/100,penalty,gross
 end
 function C.settle(s,c,book)
     local net,penalty=C.invoice(c);if not net then return false end
@@ -358,7 +373,7 @@ function C.settle(s,c,book)
     if not ok or result~=true then c.status='settling';return false end -- uncertain side effect: no automatic retry
     c.status='settled';c.settlement=net;c.penalty=penalty;c.settledMonth=s.month
     local party=c.buyer or c.station;local key=tostring(c.farm)..':'..party;local r=C.relation(s,c.farm,party);s.contractRelations[key]=r
-    if before=='completed' then r.success=r.success+1;r.score=clamp(r.score+5,-100,100) elseif c.technicalHold~=1 then r.failed=r.failed+1;r.score=clamp(r.score-10,-100,100) end
+    if before=='completed' or (before=='active' and c.kind=='framework' and c.minAmount and c.delivered>=c.minAmount) then r.success=r.success+1;r.score=clamp(r.score+5,-100,100) elseif c.technicalHold~=1 then r.failed=r.failed+1;r.score=clamp(r.score-10,-100,100) end
     return true
 end
 -- Virtual agreements earmark existing regional procurement, never create stock.
@@ -405,7 +420,7 @@ function C.read(x,s)
         for _,n in ipairs(intFields) do c[n]=getXMLInt(x,k..'#'..n);assert(valid(c[n]) and c[n]%1==0) end
         for _,n in ipairs(floatFields) do c[n]=getXMLFloat(x,k..'#'..n);assert(E.valid(c[n]) and (n=='shadowAdjustment' or c[n]>=0)) end
         c.startMonth=getXMLInt(x,k..'#startMonth') or c.created;c.kind=getXMLString(x,k..'#kind') or 'legacy';c.size=getXMLString(x,k..'#size');if c.size and not ({small=true,medium=true,large=true,farm=true,growth=true})[c.size] then c.size=nil end
-        assert(valid(c.startMonth) and c.startMonth%1==0 and c.startMonth>=c.created and c.startMonth<=c.deadline and ({legacy=true,stock=true,flex=true,harvest=true,processing=true,long=true,annual=true,emergency=true,procurement=true,private=true,recurring=true})[c.kind])
+        assert(valid(c.startMonth) and c.startMonth%1==0 and c.startMonth>=c.created and c.startMonth<=c.deadline and ({legacy=true,stock=true,flex=true,harvest=true,processing=true,long=true,annual=true,emergency=true,procurement=true,private=true,recurring=true,framework=true})[c.kind])
         if C.board then C.board.readMeta(x,k,c) end
         c.yieldTier=getXMLString(x,k..'#yieldTier')
         if c.yieldTier then
@@ -457,12 +472,13 @@ local consumerNames={'Landmarkt Lindenhof','Gastronomie Alte Muehle','Hofladen B
 local livestockNames={'Viehbetrieb Gruenau','Tierhof Eichenfeld','Viehhaltung Sonnenfeld'}
 local industryNames={FLOUR='Muehle',BREAD='Baeckerei',CHEESE='Molkerei',MOZZARELLA='Molkerei',BUTTER='Molkerei',MILK='Viehbetrieb',SUGAR='Zuckerfabrik',CAKE='Grossbaeckerei',CANOLA_OIL='Oelmuehle',SUNFLOWER_OIL='Oelmuehle',CEREAL='Lebensmittelbetrieb'}
 local locations={'Sonnenfeld','Eichenhof','Nordtal','Wiesental'}
+function C.companyName(s,out) return (industryNames[out] or ('Produktion '..out))..' '..locations[1+math.floor(hash(s,'plant:'..out)*#locations)] end
 local function buyer(s,n,route,good)
     if route=='industry' then
         local types={}
         for _,r in ipairs(s.live and s.live.routes or {}) do if r.inputs[n] and r.inputs[n]>0 then types[r.out]=true end end
         local a=sortedKeys(types)
-        if #a>0 then local out=a[1+math.floor(hash(s,'industry:'..n)*#a)];return (industryNames[out] or ('Produktion '..out))..' '..locations[1+math.floor(hash(s,'plant:'..out)*#locations)],out end
+        if #a>0 then local out=a[1+math.floor(hash(s,'industry:'..n)*#a)];return C.companyName(s,out),out end
         route='consumer'
     end
     local a=route=='trade' and traderNames or ((n=='OAT' or n=='STRAW' or n=='DRYGRASS_WINDROW') and horseNames or (n=='SILAGE' or n=='GRASS_WINDROW') and livestockNames or consumerNames)
@@ -557,12 +573,15 @@ function B.pricePercent(kind,r,forecast,shortage)
         p=10+6*clamp(shortage or 0,0,1)+4*r
     elseif kind=='recurring' then
         p=-5+20*r
+    elseif kind=='framework' then
+        p=-3+15*r
     else error('invalid order price kind') end
     return math.floor(p*10+.5)/10
 end
 local function setQuote(s,o,market,forecast,shortage)
     o.market=market
     o.price=market*(1+B.pricePercent(o.kind,B.roll(s,o),forecast,shortage)/100)
+    o.loyaltyPct=C.loyalty(s,o.farm,o.buyer);o.price=o.price*(1+o.loyaltyPct/100)
     o.pricePolicy=1
 end
 local function shortageSeverity(threshold,covered)
@@ -575,6 +594,7 @@ local function addOrder(s,b,n,st,farm,k,route,first,last,amount,validUntil,size,
     if channel=='wholesale' then name=({'Überregionaler Agrarhandel','Agrargroßhandel','Fernhandel'})[1+math.floor(hash(s,'wholesale:'..n)*3)]..' '..locations[1+math.floor(hash(s,'wholesale-location:'..n)*#locations)] end
     if route=='industry' and not out then route='consumer' end
     local o={offerId=b.seq,station=st.station,buyer=name,receiver=route,receiverOut=out,good=n,amount=amount,gap=amount,created=s.month,acceptUntil=math.min(validUntil,last),startMonth=first,deadline=last,kind=k,size=size,farm=farm,status='offer',calendarSource=calendarSource,installments=installments,channel=channel}
+    if k=='framework' then o.minAmount=math.floor(amount*.60/100)*100;o.minAmount=math.max(100,o.minAmount) end
     setQuote(s,o,st.price,forecast,shortage)
     if k~='emergency' and hash(s,'competition:'..b.seq)<.28 then
         -- Competitors take a subset of offers. Earmarking already modelled
@@ -716,7 +736,24 @@ function B.update(s,stations,ids,farm,projection,context)
                 publish('harvest','trade',first,last,desired*.035,15000,3,'small',cal)
                 publish('harvest',industry and 'industry' or 'trade',first,last,desired*.14,80000,3,'medium',cal)
                 publish('harvest','trade',first,last,desired*.48,350000,2,'large',cal)
+                if hash(s,n..':framework:'..s.month)<.35 then publish('framework','trade',first,last,desired*.25,180000,2,'medium',cal) end
                 if hash(s,n..':large:'..s.month)<.35 then publish('harvest',industry and 'industry' or 'trade',first,last,desired*.65,650000,2,'growth',cal) end
+            end
+            for _,out in ipairs(sortedKeys(s.business or {}))do local company=s.business[out]
+                if company.effective and company.nextFactor and company.nextFactor>company.factor and company.effective>s.month and company.effective<=s.month+6 then
+                    local additional=0
+                    for _,r in ipairs(s.live.routes or {})do if r.out==out and r.inputs[n] then additional=additional+r.capacity*r.inputs[n]*(company.nextFactor/company.factor-1)*.7 end end
+                    local first=company.effective;local last=first+2;local free=total(slots,first,last)
+                    local qty=round(math.min(additional*1.5,free,80000))
+                    if qty>=100 then
+                        local already=false;for _,o in ipairs(b.orders)do if o.good==n and o.receiverOut==out and o.calendarSource=='expansion' and o.startMonth==first then already=true end end
+                        for _,o in ipairs(C.init(s))do if o.good==n and o.receiverOut==out and o.calendarSource=='expansion' and o.startMonth==first then already=true end end
+                        if not already then
+                            local o=addOrder(s,b,n,station(n,'expansion:'..out),farm,'procurement','industry',first,last,qty,s.month+1,'growth','expansion')
+                            if o then o.buyer=C.companyName(s,out);o.receiver='industry';o.receiverOut=out;setQuote(s,o,o.market,1);reserveOrder(slots,o,s.month) end
+                        end
+                    end
+                end
             end
             -- Orders from normal procurement are useful outside harvest, but
             -- cannot be endlessly obtained by selling or reloading.
@@ -829,13 +866,18 @@ function C.due(c,month)
     return math.max(0,c.amount-c.delivered)
 end
 
+function C.requiredDue(c,month)
+    if c.minAmount then return math.max(0,c.minAmount-c.delivered) end
+    return C.due(c,month)
+end
+
 function C.accept(s,offer)
     if offer and offer.offerId then return B.accept(s,offer) end
     return C.acceptLegacy(s,offer,false)
 end
 local metaStrings={'buyer','receiver','receiverOut','calendarSource','channel'}
-local metaInts={'offerId','acceptUntil','acceptedMonth','installments','takeMonth','takeSlot','pricePolicy'}
-local metaFloats={'crisisThreshold','crisisCovered'}
+local metaInts={'offerId','acceptUntil','acceptedMonth','installments','takeMonth','takeSlot','pricePolicy','paidInstallments','reminderMonth'}
+local metaFloats={'crisisThreshold','crisisCovered','loyaltyPct','minAmount','ratePaid'}
 function B.writeMeta(x,k,o)
     for _,n in ipairs(metaStrings) do if o[n]~=nil then setXMLString(x,k..'#'..n,o[n]) end end
     for _,n in ipairs(metaInts) do if o[n]~=nil then setXMLInt(x,k..'#'..n,o[n]) end end
@@ -845,6 +887,9 @@ function B.readMeta(x,k,o)
     for _,n in ipairs(metaStrings) do o[n]=getXMLString(x,k..'#'..n) end
     for _,n in ipairs(metaInts) do local v=getXMLInt(x,k..'#'..n);if v~=nil then assert(valid(v) and v%1==0);o[n]=v end end
     for _,n in ipairs(metaFloats) do local v=getXMLFloat(x,k..'#'..n);if v~=nil then assert(valid(v));o[n]=v end end
+    if o.minAmount then assert(o.kind=='framework' and o.minAmount>0 and o.minAmount<=o.amount) end
+    if o.loyaltyPct then assert(o.loyaltyPct>=0 and o.loyaltyPct<=8) end
+    if o.ratePaid then assert(o.installments and o.ratePaid>=0 and o.ratePaid<=o.amount*o.price/1000+.01 and (o.paidInstallments or 0)<o.installments) end
     if o.pricePolicy then assert(o.pricePolicy==1,'unknown order price policy') end
     if o.channel then assert(o.channel=='wholesale' and o.receiver=='trade' and (o.kind=='harvest' or o.kind=='procurement'),'invalid wholesale lot') end
     if o.offerId then
@@ -881,7 +926,7 @@ function C.read(x,s)
         for _,n in ipairs({'created','startMonth','deadline','farm'}) do o[n]=getXMLInt(x,p..'#'..n);assert(valid(o[n]) and o[n]%1==0) end
         for _,n in ipairs({'amount','price','market','gap'}) do o[n]=getXMLFloat(x,p..'#'..n);assert(valid(o[n]) and o[n]>0) end
         B.readMeta(x,p,o)
-        assert(o.offerId<=b.seq and not seen[o.offerId] and o.created<=s.month and o.created<=o.startMonth and o.startMonth<=o.deadline and ({harvest=true,procurement=true,private=true,emergency=true,recurring=true})[o.kind])
+        assert(o.offerId<=b.seq and not seen[o.offerId] and o.created<=s.month and o.created<=o.startMonth and o.startMonth<=o.deadline and ({harvest=true,procurement=true,private=true,emergency=true,recurring=true,framework=true})[o.kind])
         seen[o.offerId]=true;b.orders[#b.orders+1]=o
     end
     for i=0,4095 do local p=k..'.urgent('..i..')';if not hasXMLProperty(x,p..'#good') then break end;local n=getXMLString(x,p..'#good');local m=getXMLInt(x,p..'#month');assert(type(n)=='string' and valid(m) and m<=s.month);b.urgent[n]=m end

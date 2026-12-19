@@ -9,7 +9,7 @@ local L=LELiveMarket
 local C=LEMarketContracts
 local D,U=LEMarketUIData,LEAgrarMarketUI
 local M={}
-local VERSION='0.5.7.5'
+local VERSION='0.5.8.1'
 local unpackValues=table.unpack or unpack
 local function pack(...) return {n=select('#',...),...} end
 LEMarketDiagnostics={lines={},dropped=0}
@@ -254,7 +254,7 @@ function M:readState()
             end
         end
         if D then self.uiArchive=D.read(xml,state) end
-        L.read(xml,state); C.read(xml,state)
+        L.read(xml,state); C.read(xml,state); LEFarmEconomy.read(xml,state)
         return state
     end)
     delete(xml); if not ok then error(s) end
@@ -289,7 +289,7 @@ function M:writeState(info)
             for j,row in ipairs(g.tradeHistory or {}) do local x=string.format('%s.trade(%d)',k,j-1); setXMLInt(xml,x..'#month',row.month); for _,key in ipairs(W.ledgerHistoryFields) do setXMLFloat(xml,x..'#'..key,row[key]) end; for _,key in ipairs(W.policyHistoryFields) do if E.valid(row[key]) then setXMLFloat(xml,x..'#'..key,row[key]) end end end
             for j,h in ipairs(g.history) do local x=string.format('%s.sample(%d)',k,j-1); setXMLInt(xml,x..'#month',h.month); setXMLFloat(xml,x..'#price',h.price) end
         end
-        L.write(xml,s); C.write(xml,s)
+        L.write(xml,s); C.write(xml,s); LEFarmEconomy.write(xml,s)
         if D and self.uiArchive then D.capture(s,self.uiArchive); D.track(s,self.uiArchive); D.write(xml,self.uiArchive) end
         if saveXMLFile(xml)==false then error('saveXMLFile failed') end
     end)
@@ -941,7 +941,7 @@ end
 function M:surveyFields(quiet)
     local fm,fl,ft=g_fieldManager,g_farmlandManager,g_fruitTypeManager
     local fields=safeCall(fm,'getFields') or (fm and fm.fields)
-    local survey={area=0,count=0,missing=0,source='terrain-reference-fallback',crops={},farms={},farmAreas={},yields={},strawYields={},strawPotential=0,sow={},harvest={},catchCrops={}}
+    local survey={farmFields={},area=0,count=0,missing=0,source='terrain-reference-fallback',crops={},farms={},farmAreas={},yields={},strawYields={},strawPotential=0,sow={},harvest={},catchCrops={}}
     local seen={};local names=self.ids or {}
     local fruitGoods={};local registered={};local info=g_currentMission and g_currentMission.missionInfo;local growth=info and info.growthMode
     local function register(d,id)
@@ -976,6 +976,10 @@ function M:surveyFields(quiet)
             local d=E.valid(fruit) and fruit>0 and safeCall(ft,'getFruitTypeByIndex',fruit) or nil
             local id=E.valid(fruit) and fruit>0 and safeCall(ft,'getFillTypeIndexByFruitTypeIndex',fruit);local n=fruitGoods[fruit] or names[id]
             local cut=type(d)=='table' and (safeCall(d,'getIsCut',st.growthState)==true or safeCall(d,'getIsWithered',st.growthState)==true)
+            if E.valid(owner) and owner>0 then local a=survey.farmFields[owner] or {};survey.farmFields[owner]=a
+                local stableId=f.fieldId or f.id or safeCall(f,'getFieldId') or safeCall(f,'getId');if type(stableId)~='number' and type(stableId)~='string' then stableId=nil end
+                a[#a+1]={id=tostring(stableId or landId or '?'),assignable=stableId~=nil,ha=ha,good=n, potential=n and not cut and survey.yields[n] and ha*survey.yields[n] or nil}
+            end
             if n and not cut then
                 survey.crops[n]=(survey.crops[n] or 0)+ha
                 local straw=survey.strawYields[n];if straw then survey.strawPotential=survey.strawPotential+ha*straw end
@@ -1256,6 +1260,13 @@ function M:contractStock(farm)
         add(point.storage,own)
     end end
     return recognized>0 and stocks or nil
+end
+function M:farmSnapshot()
+    local farm=self:contractFarm();if not farm then return {},{},nil end
+    if not self.farmSnapshotAt or self.farmSnapshotAt~=self.uiRevision then
+        self.farmSnapshotAt=self.uiRevision;self.farmSurvey=self:surveyFields(true);self.farmStocks=self:contractStock(farm)
+    end
+    return LEFarmEconomy.plan(self.state,farm,self.farmSurvey,self.farmStocks),self.farmSurvey,farm
 end
 function M:contractOffers(forceSurvey,background)
     local farm=self:contractFarm();local state=self.state;local rev=tostring(state.month)..':'..tostring(state.live and state.live.slot)..':'..tostring(self.contractPriceRevision or 0)
@@ -1647,7 +1658,7 @@ function M:tick()
         if wait then if self.startWait~=wait then log('START_WAIT',wait);self.startWait=wait end;return end
         self.startWait=nil
         local fresh
-        self.state,fresh=self:readState(); self.state.autoAreaScale=E.areaScale(g_currentMission.terrainSize); if self.state.regionMode=='auto' then self.state.regionScale=E.areaScale(g_currentMission.terrainSize) or self.state.regionScale end; local resume=self.state.enabled; self.state.enabled=false; self:discover(); self:refreshFactors(); if self.state.chainsEnabled then self:discoverRecipeLinks() end
+        self.state,fresh=self:readState(); LEFarmEconomy.enable(self.state); self.state.autoAreaScale=E.areaScale(g_currentMission.terrainSize); if self.state.regionMode=='auto' then self.state.regionScale=E.areaScale(g_currentMission.terrainSize) or self.state.regionScale end; local resume=self.state.enabled; self.state.enabled=false; self:discover(); self:refreshFactors(); if self.state.chainsEnabled then self:discoverRecipeLinks() end
         if self.state.worldEnabled then if self.state.liveRestore then self:surveyFields() else self:calibrateWorld() end end
         if not self.state.liveEnabled and not E.advance(self.state,month()) then error('invalid saved month') end
         self.ready=true
@@ -1665,7 +1676,20 @@ function M:tick()
     end
     if not self.state or self.failed then return end
     self:advanceClock();self:watchSales()
-    C.expire(self.state);if self.state.enabled then self:syncContractProbe();for _,c in ipairs(C.init(self.state)) do if c.status=='expired' and c.financial==1 and c.farm==self:contractFarm() then self:contractSettlement(c) end end end
+    C.expire(self.state);if self.state.enabled then
+        self:syncContractProbe();local farm=self:contractFarm()
+        local function notify(msg) local mission=g_currentMission;if mission and mission.addIngameNotification and FSBaseMission and FSBaseMission.INGAME_NOTIFICATION_INFO then pcall(mission.addIngameNotification,mission,FSBaseMission.INGAME_NOTIFICATION_INFO,'Living Economy: '..msg)end end
+        for _,c in ipairs(C.init(self.state)) do if c.farm==farm and c.financial==1 then
+            local ok,delta=C.payRates(self.state,c,function(net,id)return self:contractBook(net,id)end)
+            if ok then notify((Locale.isGerman() and 'Monatsrate ausgezahlt: ' or 'Installment paid: ')..Locale.money(delta,2))end
+            if c.status=='expired' then self:contractSettlement(c)end
+        end end
+        if farm then
+            LEFarmEconomy.alerts(self.state,farm,function(n)return self:quote(n)end,function(kind,n,v)
+                local title=D.title(n);if kind=='price' then notify(title..(Locale.isGerman() and ' · Zielpreis erreicht: ' or ' · Target price reached: ')..Locale.money(v))elseif kind=='news' then notify(D.headline(v))else notify(title..(Locale.isGerman() and ' · Lieferung fällig: ' or ' · Delivery due: ')..D.num(v)..' l')end
+            end,self.uiArchive and D.currentNews(self.state,self.uiArchive))
+        end
+    end
     if self.state.enabled and self.state.live and self:contractFarm() then
         local ok,err=pcall(self.contractOffers,self,false,true)
         if not ok and self.contractBoardError~=tostring(err) then self.contractBoardError=tostring(err);log('CONTRACT_BOARD_ERROR',err) end

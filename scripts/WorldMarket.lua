@@ -146,6 +146,7 @@ function W.plan(s,closed)
     for _,n in ipairs(names) do local g=s.goods[n]; local c=W.multiCrop(s,n) or W.crops[n]; local ref=E.reference(s,n)
         local ha=ref*12/(c.ha and c.yield or (s.cropYields and s.cropYields[n] or c.yield))
         local price=clamp(g.factor*E.pressure(g),.55,1.65)
+        if LEFarmEconomy and LEFarmEconomy.active(s) and s.cropSignals and s.cropSignals[n] then price=.75*s.cropSignals[n]+.25*price end
         weights[n]=ha; prices[n]=price; area=area+ha; total=total+ha*price
     end
     if area>0 then
@@ -743,6 +744,18 @@ function W.forecast(s,name,price,horizon)
         for _,q in ipairs(result) do q.low=math.max(0,q.price-(q.price-q.low)*1.35);q.high=q.price+(q.high-q.price)*1.35 end
     end
     return result
+end
+-- UI-only batch projection using the same median and adjustment as W.forecast.
+-- Requests are {name={price=liveQuote,months=harvestDistance}}.
+function W.harvestPrices(s,requests)
+    local out,maximum={},0
+    for name,r in pairs(requests or {})do if s.goods[name] and E.valid(r.price) and r.price>0 then maximum=math.max(maximum,math.max(1,math.min(24,r.months or 6)));out[name]=r.price end end
+    if maximum==0 or not s.forecastEnabled then return out end
+    local horizon=maximum<=6 and 6 or maximum<=12 and 12 or 24;local values=ensemble(s,horizon)
+    for name,p in pairs(out)do local r=requests[name];local h=math.floor(math.max(1,math.min(24,r.months or 6)));local q=values[name] and values[name][h];local g=s.goods[name]
+        if q then out[name]=q.price*p*modelFactor(s,g)/modelFactor(s,g,name)end
+    end
+    return out
 end
 -- Small independent smoke test, safe to run in-game without changing live state.
 function W.selftest()

@@ -1,7 +1,7 @@
 -- Isolated native-renderer contract tests; no FS25 engine required.
 g_languageShort=(arg and arg[1]) or 'de'
 g_currentModDirectory='mock/'
-for _,name in ipairs({'MarketLocale','MarketEngine','WorldMarket','LiveMarket','MarketChart','MarketContracts','MarketUIData','AgrarMarketUI','AgrarMarketDesign'})do dofile('scripts/'..name..'.lua')end
+for _,name in ipairs({'MarketLocale','MarketEngine','WorldMarket','LiveMarket','MarketChart','MarketContracts','FarmEconomy','MarketUIData','AgrarMarketUI','AgrarMarketDesign'})do dofile('scripts/'..name..'.lua')end
 local E,W,L,D,C,U=LEMarketEngine,LEWorldMarket,LELiveMarket,LEMarketUIData,LEMarketContracts,LEAgrarMarketUI
 local s=L.fixture(921,20);s.forecastEnabled=true;s.eventsEnabled=true;s.fieldArea=320
 for _,n in ipairs({'OAT','MAIZE','CANOLA','WINTERWHEAT','POTATO','SILAGE','DRYGRASS_WINDROW','PEA','LONG_MULTIFRUIT_ID'})do E.ensure(s,n)end
@@ -66,12 +66,12 @@ local function checkXY(x,y)
     local l,b,w,h=U.designViewport(g_inGameMenu);local e=.001
     assert(type(x)=='number' and x==x and x>=l-e and x<=l+w+e and y>=b-e and y<=b+h+e,('out of bounds: %s %s (%s)'):format(x,y,scenario))
 end
-local vertical,wrapWidth,widthScale,clipBox
+local vertical,alignment,wrapWidth,widthScale,clipBox
 local canvasCount=0
 local strokes={}
 local pixelRects={}
-RenderText={ALIGN_LEFT=0,VERTICAL_ALIGN_TOP=1,VERTICAL_ALIGN_BASELINE=2,DEFAULT_LINE_HEIGHT_SCALE=1}
-function setTextAlignment(v)assert(v==RenderText.ALIGN_LEFT)end
+RenderText={ALIGN_LEFT=0,ALIGN_CENTER=1,VERTICAL_ALIGN_TOP=1,VERTICAL_ALIGN_BASELINE=2,VERTICAL_ALIGN_MIDDLE=3,DEFAULT_LINE_HEIGHT_SCALE=1}
+function setTextAlignment(v)assert(v==RenderText.ALIGN_LEFT or v==RenderText.ALIGN_CENTER);alignment=v end
 function setTextVerticalAlignment(v)vertical=v end
 function setTextWrapWidth(v)wrapWidth=v end
 function setTextWidthScale(v)widthScale=v end
@@ -94,8 +94,19 @@ function getTextHeight(size,t)return size*(scenario=='compact' and 1.28 or 1.15)
 function renderText(x,y,size,t)
     checkXY(x,y);assert(type(t)=='string');assert(size>0)
     for _,glyph in ipairs({'‹','›','←','→','↑','↓'}) do assert(not t:find(glyph,1,true),'directional icon still uses a font glyph: '..t) end
-    assert(vertical==RenderText.VERTICAL_ALIGN_TOP and wrapWidth==0 and widthScale==1,'inherited text renderer state')
+    assert(wrapWidth==0 and widthScale==1,'inherited text renderer state')
     local w,h=getTextWidth(size,t),getTextHeight(size,t)
+    if t=='Enter' and RenderText.VERTICAL_ALIGN_MIDDLE~=nil then
+        assert(alignment==RenderText.ALIGN_CENTER and vertical==RenderText.VERTICAL_ALIGN_MIDDLE,'Enter must use native middle/center alignment')
+        -- The normalized drawing origin is exactly the keycap center. Resolve
+        -- to the visual top-left for the same overlap and clipping checks.
+        local nav=LEMarketLocale.isGerman() and 'Navigation' or 'Navigation';local selectLabel=LEMarketLocale.isGerman() and 'Auswählen' or 'Select'
+        local wasBold=bold;bold=false;local wn=getTextWidth(13*vh/900,nav)*1600/vw;local ws=getTextWidth(13*vh/900,selectLabel)*1600/vw;bold=true
+        local kw=getTextWidth(13*vh/900,'Enter')*1600/vw+17;bold=wasBold
+        local expected=40+56+wn+33+56+ws+33+kw/2
+        assert(near(x,vl+expected*vw/1600) and near(y,vb+(900-873)*vh/900),'Enter key legend is not centered')
+        x=x-w/2;y=y+h/2
+    else assert(alignment==RenderText.ALIGN_LEFT and vertical==RenderText.VERTICAL_ALIGN_TOP,'inherited text renderer state') end
     checkXY(x+w,y-h);assert(clipBox and x>=clipBox[1]-.00001 and x+w<=clipBox[3]+.00001 and y<=clipBox[4]+.00001 and y-h>=clipBox[2]-.00001,'text clipped: '..t)
     labels[#labels+1]={x=x,y=y-h,w=w,h=h,t=t}
     emit('t',x,y,size,bold and 1 or 0,cc[1],cc[2],cc[3],t)
@@ -117,8 +128,8 @@ end
 function drawLine2D(x,y,x2,y2,thick,r,g,b,a)checkXY(x,y);checkXY(x2,y2);strokes[#strokes+1]={x=(x-vl)*1600/vw,y=900-(y-vb)*900/vh,x2=(x2-vl)*1600/vw,y2=900-(y2-vb)*900/vh,r=r,g=g,b=b};emit('l',x,y,x2,y2,thick,r,g,b,a)end
 local target=arg and arg[2];if target=='' then target=nil end;local count=0
 local function draw(name,fn)
-    fn();ops={};labels={};strokes={};overlayList={};pixelRects={};canvasCount=0;vertical=99;wrapWidth=.05;widthScale=2;U.draw(ui);assert(not ui.designFailed,name..': '..tostring(ui.designFailed));assert(#ui.hits>=7);assert(#ops>30);assert(canvasCount==1,'missing full-canvas background: '..name);count=count+1
-    assert(vertical==RenderText.VERTICAL_ALIGN_BASELINE and wrapWidth==0 and widthScale==1,'renderer not restored')
+    fn();ops={};labels={};strokes={};overlayList={};pixelRects={};canvasCount=0;vertical=99;wrapWidth=.05;widthScale=2;U.draw(ui);assert(not ui.designFailed,name..': '..tostring(ui.designFailed));assert(#ui.hits>=(ui.designDrop and 1 or 7));assert(#ops>30);assert(canvasCount==1,'missing full-canvas background: '..name);count=count+1
+    assert(vertical==RenderText.VERTICAL_ALIGN_BASELINE and alignment==RenderText.ALIGN_LEFT and wrapWidth==0 and widthScale==1,'renderer not restored')
     for i,a in ipairs(labels)do for j=i+1,#labels do local b=labels[j];local dx=math.min(a.x+a.w,b.x+b.w)-math.max(a.x,b.x);local dy=math.min(a.y+a.h,b.y+b.h)-math.max(a.y,b.y);assert(dx<=.001 or dy<=.001,'OVERLAP '..scenario..' '..name..' | '..a.t..' | '..b.t) end end
     -- Shared KPI captions on every view must retain 14 design units of
     -- measurable clearance to the lower card edge (including taller fonts).
@@ -213,13 +224,112 @@ draw('07_farming',function()ui.tab=4;ui.farmSelected='WHEAT' end)
 draw('08_industry',function()ui.tab=5;ui.industryName='FLOUR' end)
 draw('09_offers',function()ui.tab=6;ui.contractView='offers';ui.offerItem=offers[2]end)
 local function click(x,y)local v=ui.designViewport;assert(U.click(ui,v.x+x*v.w/1600,v.y+(900-y)*v.h/900))end
-click(450,312);U.draw(ui);assert(not ui.designFailed and ui.designDrop=='contractCat' and #ui.hits==6);click(20,180);assert(ui.designDrop==nil);U.draw(ui)
+-- The engine can draw all submitted font/overlay commands on top of filled
+-- rectangles, so inspect actual foreground submissions rather than hoping
+-- a later opaque rectangle hides an earlier label.
+local B=U.designBridge
+local function intersects(a,b,margin)
+    margin=margin or 0
+    return a.x<b.x+b.w+margin and a.x+a.w>b.x-margin and a.y<b.y+b.h+margin and a.y+a.h>b.y-margin
+end
+local function verifyPopup(name,id,x,values,optionLabels,field)
+    ui[field]='all';if field=='contractSort' then ui[field]='gap' end
+    labels={};overlayList={};U.draw(ui);assert(not ui.designFailed)
+    local before=labels
+    click(x,312)
+    draw(name,function()assert(ui.designDrop==id)end)
+    local bounds=assert(ui.designDropBounds);assert(#ui.hits==#values)
+    assert(bounds.x+bounds.w<=vl+954*vw/1600+.000001,'popup overlaps contract detail panel')
+    local found={}
+    for _,a in ipairs(labels)do
+        if intersects(a,bounds) then
+            assert(a.x>=bounds.x and a.x+a.w<=bounds.x+bounds.w and a.y>=bounds.y and a.y+a.h<=bounds.y+bounds.h,'text cuts across popup edge: '..a.t)
+            found[#found+1]=a.t
+        end
+    end
+    assert(#found==#values,'foreground bleed: expected '..#values..' popup labels, got '..#found)
+    for i,v in ipairs(values)do assert(found[i]==optionLabels[v], 'unexpected popup text: '..tostring(found[i])) end
+    for _,a in ipairs(overlayList)do assert(not intersects({x=a.x-a.w/2,y=a.y-a.h/2,w=a.w,h=a.h},bounds),'icon bleeds through popup')end
+    local obscured=0
+    for _,prior in ipairs(before)do
+        if intersects(prior,bounds) then obscured=obscured+1
+        elseif not intersects(prior,bounds,8*math.max(vw/1600,vh/900)) then
+            local still=false
+            for _,a in ipairs(labels)do if a.t==prior.t and near(a.x,prior.x) and near(a.y,prior.y) then still=true;break end end
+            assert(still,'uncovered table label removed: '..prior.t)
+        end
+    end
+    assert(obscured>0,'popup test must exercise actual underlying labels')
+    -- Clicking outside dismisses the modal without acting on the underlying view.
+    local previousTab=ui.tab;local previousActions=#actions
+    click(20,180);assert(not ui.designDrop and ui.tab==previousTab and #actions==previousActions)
+    labels={};U.draw(ui);assert(not ui.designFailed and not ui.designDropBounds)
+    assert(#labels==#before,'underlying table did not recover after dismissal')
+    -- Reopen and choose a different option. Only the dropdown hit zones work.
+    click(x,312);labels={};U.draw(ui)
+    local h=ui.hits[2];assert(h and U.click(ui,h.x+h.w/2,h.y+h.h/2))
+    assert(ui[field]==values[2] and not ui.designDrop and #actions==previousActions,'dropdown selection failed')
+    ui[field]=field=='contractSort' and 'gap' or 'all';labels={};U.draw(ui);assert(not ui.designFailed)
+end
+verifyPopup('09a_offer_category','contractCat',450,B.contractCats,B.contractCatLabels,'contractCategory')
+verifyPopup('09b_offer_type','contractFilter',630,B.orderFilters,B.orderFilterLabels,'contractFilter')
+verifyPopup('09c_offer_sort','contractSort',850,B.contractSorts,B.contractSortLabels,'contractSort')
+ui.offerItem=offers[2];U.draw(ui)
 click(1400,794);assert(actions[#actions][1]=='mark')
 click(1150,794);assert(actions[#actions][1]=='accept' and ui.contractView=='own')
 draw('10_own',function()ui.tab=6;ui.contractView='own';ui.contractItem=own.id end)
+verifyPopup('10a_own_category','contractCat',450,B.contractCats,B.contractCatLabels,'contractCategory')
+verifyPopup('10b_own_status','contractFilter',630,B.contractStatuses,B.contractStatusLabels,'contractStatus')
+verifyPopup('10c_own_sort','contractSort',850,B.contractSorts,B.contractSortLabels,'contractSort')
+
 draw('11_virtual',function()ui.contractView='virtual' end)
 draw('12_settings',function()ui.tab=7 end)
 click(1420,735);assert(actions[#actions][1]=='report')
+LEFarmEconomy.enable(s)
+s.business={MILK={factor=1.15,utilisation=.72,margin=.1,effective=s.month+6,nextFactor=1.30}}
+local F=LEFarmEconomy
+local farmSurvey={farmAreas={[1]=28.13},farmFields={[1]={{id='14',ha=7.42,good='WHEAT',potential=66800},{id='2',ha=5.44,good='OAT',potential=31008}}},farms={[1]={WHEAT=66800,OAT=31008}},yields={WHEAT=9000,OAT=5700}}
+-- Force a field dropdown beyond a single page.
+for i=30,46 do farmSurvey.farmFields[1][#farmSurvey.farmFields[1]+1]={id=tostring(i),ha=.6}end
+ui.manager.farmSnapshot=function()return F.plan(s,1,farmSurvey,{WHEAT=90000,OAT=15000,BARLEY=0,MILK=228}),farmSurvey,1 end
+local function hasLabel(v)for _,a in ipairs(labels)do if a.t==v then return true end end;return false end
+for _,mode in ipairs({'stock','fields','calendar','profit','companies','alerts'})do draw('27_farm_'..mode,function()ui.tab=8;ui.farmMode=mode;ui.farmOffset=0 end)end
+draw('28_stock_default',function()ui.farmMode='stock';ui.farmOffset=0 end)
+assert(hasLabel(D.title('WHEAT')) and hasLabel(D.title('OAT')) and hasLabel(D.title('MILK')) and not hasLabel(D.title('BARLEY')))
+click(880,427);draw('28a_stock_filter_popup',function()assert(ui.designDrop=='farmFilterStock')end)
+assert(#ui.hits==7);local h=ui.hits[6];assert(U.click(ui,h.x+h.w/2,h.y+h.h/2));assert(ui.farmFilterStock=='empty')
+draw('28b_stock_empty',function()end);assert(hasLabel(D.title('BARLEY')) and not hasLabel(D.title('WHEAT')))
+ui.farmFilterStock='stock'
+click(1330,427);draw('28c_stock_sort_popup',function()assert(ui.designDrop=='farmSortStock')end)
+h=ui.hits[2];assert(U.click(ui,h.x+h.w/2,h.y+h.h/2));assert(ui.farmSortStock=='stock')
+draw('28d_stock_order',function()end);local wheat,oat;for _,a in ipairs(labels)do if a.t==D.title('WHEAT') then wheat=a.y elseif a.t==D.title('OAT')then oat=a.y end end;assert(wheat and oat and wheat>oat,'inventory did not sort descending')
+draw('28e_stock_search',function()ui.farmOffset=15;assert(U.applySearch(ui,'searchFarmStock','MILK'));assert(ui.farmOffset==0)end)
+assert(hasLabel(D.title('MILK')) and not hasLabel(D.title('WHEAT')))
+draw('28f_fields_search',function()ui.farmMode='fields';ui.farmCropPlan=false;assert(U.applySearch(ui,'searchFarmFields','14'))end)
+assert(hasLabel(D.title('WHEAT')) and not hasLabel(D.title('OAT')))
+draw('28g_crop_search',function()ui.farmCropPlan=true;assert(U.applySearch(ui,'searchFarmCrops','WHEAT'))end)
+assert(hasLabel(D.title('WHEAT')) and not hasLabel(D.title('OAT')))
+click(1350,509);draw('28h_field_popup_page1',function()assert(ui.designDrop=='farmAssign:WHEAT')end)
+assert(#ui.hits==13,'field popup must paginate')
+h=ui.hits[#ui.hits];assert(U.click(ui,h.x+h.w/2,h.y+h.h/2))
+draw('28i_field_popup_page2',function()assert(ui.designDropPage==2 and ui.designDrop=='farmAssign:WHEAT')end)
+h=ui.hits[1];assert(U.click(ui,h.x+h.w/2,h.y+h.h/2))
+draw('28j_field_popup_back',function()assert(ui.designDropPage==1)end)
+h=ui.hits[2];assert(U.click(ui,h.x+h.w/2,h.y+h.h/2));assert(F.assignment(s,1,'14')=='WHEAT')
+draw('28k_assigned_crop_area',function()end);assert(hasLabel(D.num(7.42,2)..' ha'),'assigned field surface missing')
+draw('28l_crop_oat',function()assert(U.applySearch(ui,'searchFarmCrops','OAT'))end)
+click(1350,509);draw('28m_reassign_popup',function()assert(ui.designDrop=='farmAssign:OAT')end)
+h=ui.hits[2];assert(U.click(ui,h.x+h.w/2,h.y+h.h/2));assert(F.assignment(s,1,'14')=='OAT')
+draw('28n_field_actual_and_planned',function()ui.farmCropPlan=false;ui.farmOffset=0 end);assert(hasLabel(D.title('OAT')) and hasLabel(D.title('WHEAT')))
+draw('28o_profit_search',function()ui.farmMode='profit';assert(U.applySearch(ui,'searchFarmProfit','WHEAT'))end);assert(hasLabel(D.title('WHEAT')) and not hasLabel(D.title('OAT')))
+draw('28p_profit_plan_filter',function()assert(U.applySearch(ui,'searchFarmProfit',''));ui.farmFilterProfit='planned';ui.farmSortProfit='margin' end);assert(hasLabel(D.title('OAT')) and not hasLabel(D.title('WHEAT')))
+draw('28q_alert_search',function()ui.farmMode='alerts';assert(U.applySearch(ui,'searchFarmAlerts','OAT'))end);assert(hasLabel(D.title('OAT')) and not hasLabel(D.title('WHEAT')))
+local was=s.goods.OAT.watch
+click(160,512);assert(s.goods.OAT.watch~=(was or 0))
+draw('28r_alert_after_toggle',function()ui.farmFilterAlerts='watched'end);assert(hasLabel(D.title('OAT')))
+-- Empty search is reset and no other tab shares the query.
+draw('28s_alert_no_matches',function()assert(U.applySearch(ui,'searchFarmAlerts','__NOT_A_COMMODITY__'))end);assert(not hasLabel(D.title('OAT')))
+s.businessStart=nil;s.business=nil
 draw('13_storage',function()ui.tab=2;ui.selected='WHEAT';ui.planning=false;ui.flowDetail=true;ui.flowLive=false;ui.flowSupply=true end)
 draw('14_month',function()ui.flowSupply=false;ui.flowLive=false end)
 draw('15_history',function()ui.flowHistory=true end)
@@ -239,4 +349,4 @@ draw('25_first_load_industry',function()ui.tab=5 end)
 draw('26_first_load_contracts',function()ui.tab=6 end)
 local savedTint=setOverlayColor;setOverlayColor=nil;ui.tab=1;U.draw(ui);assert(not ui.designFailed,'texture-independent icon rendering failed');setOverlayColor=savedTint
 assert(rendered>0 and made>0);U.releaseDesignIcons();assert(deleted==made)
-print('Passed '..count..' UI designs plus supersampled pixel icons, shared chart origin, KPI clearance, icon cache, contract actions and export ('..g_languageShort..', '..scenario..')')
+print('Passed '..count..' UI designs plus supersampled pixel icons, shared chart origin, KPI clearance, icon cache, dropdown occlusion/actions, contract actions and export ('..g_languageShort..', '..scenario..')')

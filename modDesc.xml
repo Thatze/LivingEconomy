@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="116">
- <author>Living Economy</author><version>0.5.7.5</version>
+ <author>Living Economy</author><version>0.5.8.1</version>
  <title><en>Living Economy</en><de>Living Economy</de></title>
  <description><en>Living Economy - Public Alpha. Dynamic agricultural markets, virtual supply chains, market forecasts and delivery contracts. PC singleplayer.</en><de>Living Economy - Public Alpha. Dynamische Agrarmaerkte, virtuelle Warenstroeme, Marktprognosen und Liefervertraege. PC-Einzelspieler.</de></description>
  <iconFilename>icon.dds</iconFilename><multiplayer supported="false" />
  <l10n><text name="ui_leAgrarMarket"><en>Agricultural Market</en><de>Agrarmarkt</de></text></l10n>
- <extraSourceFiles><sourceFile filename="scripts/MarketLocale.lua"/><sourceFile filename="scripts/MarketEngine.lua"/><sourceFile filename="scripts/WorldMarket.lua"/><sourceFile filename="scripts/LiveMarket.lua"/><sourceFile filename="scripts/MarketChart.lua"/><sourceFile filename="scripts/MarketContracts.lua"/><sourceFile filename="scripts/MarketUIData.lua"/><sourceFile filename="scripts/AgrarMarketUI.lua"/><sourceFile filename="scripts/AgrarMarketDesign.lua"/><sourceFile filename="scripts/MarketIntegration.lua"/></extraSourceFiles>
+ <extraSourceFiles><sourceFile filename="scripts/MarketLocale.lua"/><sourceFile filename="scripts/MarketEngine.lua"/><sourceFile filename="scripts/WorldMarket.lua"/><sourceFile filename="scripts/LiveMarket.lua"/><sourceFile filename="scripts/MarketChart.lua"/><sourceFile filename="scripts/MarketContracts.lua"/><sourceFile filename="scripts/FarmEconomy.lua"/><sourceFile filename="scripts/MarketUIData.lua"/><sourceFile filename="scripts/AgrarMarketUI.lua"/><sourceFile filename="scripts/AgrarMarketDesign.lua"/><sourceFile filename="scripts/MarketIntegration.lua"/></extraSourceFiles>
 </modDesc>

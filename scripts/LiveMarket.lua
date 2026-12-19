@@ -37,7 +37,7 @@ function L.rawSources(s)
     return a
 end
 local weights={0,1,2,3,4,5,6,6,5,4,3,2};local weightSum=sum(weights)
-L.fields={quantityRef=0,quantityCapacity=0,quantityPlan=0,quantityMade=0,quantityConsumer=0,quantityConsumed=0,quantityInputWanted=0,quantityInputUsed=0,quantityMonth=0,watch=0,directConsumerStock=0,directIndustryStock=0,directConsumerUsed=0,directIndustryUsed=0,directConsumerReceived=0,directIndustryReceived=0}
+L.fields={tradeImports=0,quantityRef=0,quantityCapacity=0,quantityPlan=0,quantityMade=0,quantityConsumer=0,quantityConsumed=0,quantityInputWanted=0,quantityInputUsed=0,quantityMonth=0,watch=0,directConsumerStock=0,directIndustryStock=0,directConsumerUsed=0,directIndustryUsed=0,directConsumerReceived=0,directIndustryReceived=0}
 for k,v in pairs(L.fields) do W.ledgerFields[k]=v; if k~="watch" then W.policyHistoryFields[#W.policyHistoryFields+1]=k end end
 function L.enabled(s) return s.enabled and s.liveEnabled and s.balanceEnabled and s.virtualEnabled and s.worldEnabled and s.ledgerEnabled end
 -- Layered acyclic subset of native single-output recipes. Inputs must have a
@@ -176,6 +176,7 @@ function L.begin(s)
     local live={month=s.month,slot=0,rows=t.captureLive,next=t,routes=routes,capacity=capacity,baseInput=baseInput}
     t.captureLive=nil
     local inputWanted,outputPlan={},{}
+    if LEFarmEconomy and LEFarmEconomy.active(s) then live.capacity=copy(capacity);for _,r in ipairs(routes)do local f=LEFarmEconomy.capacity(s,r);live.capacity[r.out]=(live.capacity[r.out] or 0)+r.capacity*(f-1);r.capacity=r.capacity*f;if f~=1 then r.signature=r.signature..':business:'..string.format('%.10g',f)end end end
     for _,r in ipairs(routes) do
         r.planned=plannedOutput(s,t,r);r.made=0
         add(outputPlan,r.out,r.planned)
@@ -218,7 +219,7 @@ function L.begin(s)
         if q.manufactured then q.plan.expected=q.outputPlan end
         q.offer=W.farmOffer(n,q.ref,q.farmOpening,q.manufactured and q.outputPlan or q.harvest,q.price,q.opening,q.plan.target,s.month,W.cropFor(s,n))
         q.oldOffer=inventory>0 and q.offer*q.farmOpening/inventory or 0;q.freshOffer=q.offer-q.oldOffer
-        q.stock=q.opening;q.farm=q.farmOpening;q.produced=0;q.offered=0;q.sold=0;q.bought=0;q.unmet=0;q.exports=0;q.player=0;q.pending=0;q.deliveries={};q.used=0;q.consumed=0;q.demandSoFar=0;q.peak=q.stock;q.pressure=W.policyPressure(q.stock,q.plan.target,0,0)
+        q.stock=q.opening;q.farm=q.farmOpening;q.produced=0;q.offered=0;q.sold=0;q.bought=0;q.unmet=0;q.exports=0;q.imports=0;q.player=0;q.pending=0;q.deliveries={};q.used=0;q.consumed=0;q.demandSoFar=0;q.peak=q.stock;q.pressure=W.policyPressure(q.stock,q.plan.target,0,0)
         q.directConsumerStock=g.directConsumerStock or 0;q.directIndustryStock=g.directIndustryStock or 0
         q.directConsumerOpening=q.directConsumerStock;q.directIndustryOpening=q.directIndustryStock
         q.directConsumerPending=0;q.directIndustryPending=0;q.directConsumerUsed=0;q.directIndustryUsed=0;q.directConsumerReceived=0;q.directIndustryReceived=0
@@ -228,7 +229,7 @@ function L.begin(s)
     s.live=live
     return live
 end
-local observedFields={'opening','farmOpening','stock','farm','produced','offered','sold','bought','unmet','exports','player','pending','used','consumed','demandSoFar','consumerPlanSoFar','inputPlanSoFar','farmOverflow','peak','earlySold','earlyHarvest','earlyUnmet','directConsumerStock','directIndustryStock','directConsumerOpening','directIndustryOpening','directConsumerPending','directIndustryPending','directConsumerUsed','directIndustryUsed','directConsumerReceived','directIndustryReceived'}
+local observedFields={'opening','farmOpening','stock','farm','produced','offered','sold','bought','unmet','exports','imports','player','pending','used','consumed','demandSoFar','consumerPlanSoFar','inputPlanSoFar','farmOverflow','peak','earlySold','earlyHarvest','earlyUnmet','directConsumerStock','directIndustryStock','directConsumerOpening','directIndustryOpening','directConsumerPending','directIndustryPending','directConsumerUsed','directIndustryUsed','directConsumerReceived','directIndustryReceived'}
 function L.observations(s)
     local l=s.live;if not l then return nil end
     local a={slot=l.slot,rows={},routes={}}
@@ -312,6 +313,7 @@ function L.step(s)
         local request=math.max(0,q.plan.procurement-q.sold-q.player-q.directConsumerUsed-q.directIndustryUsed-expectedDirectIndustry,tradeNeed-q.stock-player)
         local accepted=math.min(offer,request,math.max(0,q.plan.capacity-q.stock-player+tradeNeed))
         q.farm=q.farm-accepted;q.stock=q.stock+accepted+player;q.offered=q.offered+offer;q.sold=q.sold+accepted
+        if LEFarmEconomy then local import=LEFarmEconomy.trade(s,q,tradeNeed);q.stock=q.stock+import;q.imports=q.imports+import end
         q.demandSoFar=q.demandSoFar+use;q.consumerPlanSoFar=q.consumerPlanSoFar+q.slotConsumer;q.inputPlanSoFar=q.inputPlanSoFar+q.slotInput
         local served=math.min(consumerNeed,q.stock*(consumerNeed/math.max(1e-12,tradeNeed)))
         q.stock=q.stock-served;q.consumed=q.consumed+served+servedDirect;q.slotConsumed=served+servedDirect
@@ -328,7 +330,7 @@ function L.step(s)
     end
     for _,n in ipairs(names) do
         local q=l.rows[n];local extra=math.min(q.stock,math.max(0,q.slotConsumer-q.slotConsumed));q.stock=q.stock-extra;q.consumed=q.consumed+extra
-        local overflow=math.max(0,q.stock-q.plan.capacity);q.exports=q.exports+overflow;q.stock=q.stock-overflow
+        local overflow=math.max(0,q.stock-q.plan.capacity);if LEFarmEconomy then overflow=math.min(q.stock,overflow+LEFarmEconomy.export(s,q)) end;q.exports=q.exports+overflow;q.stock=q.stock-overflow
         q.bought=q.consumed+q.used;q.unmet=math.max(0,q.demandSoFar-q.bought);q.peak=math.max(q.peak,q.stock);q.pressure=L.pressure(q)
         if i==1 then q.earlyUnmet=q.unmet end
     end
@@ -349,7 +351,7 @@ function L.progress(s,slot)
 end
 local function verify(q)
     local tol=math.max(1e-5,(q.opening+q.farmOpening+q.produced+q.player)*1e-8)
-    assert(math.abs(q.opening+q.sold+q.player-q.bought+q.directConsumerUsed+q.directIndustryUsed-q.exports-q.stock)<tol,'live trade conservation')
+    assert(math.abs(q.opening+q.sold+q.player+(q.imports or 0)-q.bought+q.directConsumerUsed+q.directIndustryUsed-q.exports-q.stock)<tol,'live trade conservation')
     assert(math.abs(q.directConsumerOpening+q.directConsumerReceived-q.directConsumerUsed-q.directConsumerStock)<math.max(tol,(q.directConsumerOpening+q.directConsumerReceived)*1e-8),'direct consumer conservation')
     assert(math.abs(q.directIndustryOpening+q.directIndustryReceived-q.directIndustryUsed-q.directIndustryStock)<math.max(tol,(q.directIndustryOpening+q.directIndustryReceived)*1e-8),'direct industry conservation')
     assert(math.abs(q.farmOpening+q.produced-q.sold-q.farm-q.farmOverflow)<tol,'live producer conservation')
@@ -381,6 +383,7 @@ function L.finish(s,noAttribution)
         g.farmStorageLoss,g.farmOverflowLoss=loss,overflow+q.farmOverflow;g.lastLoss=loss+overflow+q.farmOverflow;g.farmStock=math.max(0,q.farm-loss-overflow)
         g.lastOpeningFarm,g.lastHarvest,g.lastDesired=q.farmOpening,q.produced,q.desired;g.worldMonth=s.month;g.worldSupplyBase,g.worldDemandBase=q.supply,q.demand
         g.ledgerActive=1;g.ledgerMonth=s.month;g.tradeOpening,g.tradeStock,g.tradeOffer,g.tradePlayer,g.tradeExport=q.opening,q.stock,q.offered,q.player,q.exports
+        g.tradeImports=q.imports or 0
         g.tradeTargetLitres,g.tradePreviousTarget,g.tradeSafety,g.tradeCapacityLitres=p.target,p.previous,p.safety,p.capacity
         g.tradeExpectedUse,g.tradeExpectedDelivery,g.tradeRisk=p.use,q.manufactured and W.farmOffer(n,q.ref,g.farmStock,q.outputPlan,q.price,q.stock,p.target,s.month+1) or W.expectedDelivery(t,n,g,q.ref,s.month+1,g.farmStock,q.supply,q.price),p.risk
         g.tradeRestockOrder,g.tradeRestockFilled,g.tradeProcurement,g.tradeReleasePlan=p.restock,math.min(p.restock,math.max(0,q.stock-q.opening)),p.procurement,p.release
@@ -419,6 +422,7 @@ function L.finish(s,noAttribution)
             end
         end
     end
+    if LEFarmEconomy and not noAttribution then LEFarmEconomy.closeMonth(s,l) end
     s.month=t.month;s.plantYear=t.plantYear;s.live=nil;s.liveProfile=L.profile;s.forecastDeliveries=nil;s.forecastObserved=nil;s.forecastPublicEvents=nil
     return true
 end
@@ -467,7 +471,7 @@ function L.write(xml,s)
     end end
     if not s.live then return end
     local l=s.live;local k='livingEconomy.live' ;setXMLInt(xml,k..'#slot',l.slot);setXMLInt(xml,k..'#signature',L.signature(l))
-    for i,n in ipairs(keys(l.rows)) do local q=l.rows[n];local p=k..'.row('..(i-1)..')';setXMLString(xml,p..'#name',n);setXMLFloat(xml,p..'#pending',q.pending);setXMLFloat(xml,p..'#directConsumerPending',q.directConsumerPending);setXMLFloat(xml,p..'#directIndustryPending',q.directIndustryPending);for _,v in ipairs({'stock','farm','produced','sold','bought','desired','outputPlan','farmOverflow','directConsumerStock','directIndustryStock','directConsumerUsed','directIndustryUsed'}) do setXMLFloat(xml,p..'#check'..v,q[v]) end;for j=1,l.slot do setXMLFloat(xml,p..'#s'..j,q.deliveries[j]);setXMLFloat(xml,p..'#dc'..j,q.directConsumerDeliveries[j]);setXMLFloat(xml,p..'#di'..j,q.directIndustryDeliveries[j]) end end
+    for i,n in ipairs(keys(l.rows)) do local q=l.rows[n];local p=k..'.row('..(i-1)..')';setXMLString(xml,p..'#name',n);setXMLFloat(xml,p..'#pending',q.pending);setXMLFloat(xml,p..'#directConsumerPending',q.directConsumerPending);setXMLFloat(xml,p..'#directIndustryPending',q.directIndustryPending);for _,v in ipairs({'stock','farm','produced','sold','bought','desired','outputPlan','farmOverflow','directConsumerStock','directIndustryStock','directConsumerUsed','directIndustryUsed','imports'}) do setXMLFloat(xml,p..'#check'..v,q[v]) end;for j=1,l.slot do setXMLFloat(xml,p..'#s'..j,q.deliveries[j]);setXMLFloat(xml,p..'#dc'..j,q.directConsumerDeliveries[j]);setXMLFloat(xml,p..'#di'..j,q.directIndustryDeliveries[j]) end end
 end
 function L.read(xml,s)
     s.liveEnabled=hasXMLProperty(xml,'livingEconomy#liveEnabled') and getXMLBool(xml,'livingEconomy#liveEnabled')==true or false
@@ -495,7 +499,7 @@ function L.read(xml,s)
     if not hasXMLProperty(xml,k..'#slot') then s.liveProfile=L.profile;return end
     local slot=getXMLInt(xml,k..'#slot');local sig=getXMLInt(xml,k..'#signature');assert(E.valid(slot) and slot%1==0 and slot>=0 and slot<L.count and E.valid(sig),'invalid live header')
     local a={slot=slot,signature=sig,rows={}}
-    for i=0,4095 do local p=k..'.row('..i..')';if not hasXMLProperty(xml,p..'#name') then break end;local n=getXMLString(xml,p..'#name');assert(s.goods[n] and not a.rows[n],'invalid live good');local q={pending=getXMLFloat(xml,p..'#pending'),deliveries={},directConsumerDeliveries={},directIndustryDeliveries={},directConsumerPending=getXMLFloat(xml,p..'#directConsumerPending') or 0,directIndustryPending=getXMLFloat(xml,p..'#directIndustryPending') or 0};assert(E.valid(q.pending) and q.pending>=0 and q.pending<1e15 and E.valid(q.directConsumerPending) and q.directConsumerPending>=0 and q.directConsumerPending<1e15 and E.valid(q.directIndustryPending) and q.directIndustryPending>=0 and q.directIndustryPending<1e15,'invalid live sale');for j=1,slot do local v=getXMLFloat(xml,p..'#s'..j);assert(E.valid(v) and v>=0 and v<1e15,'invalid slot sale');q.deliveries[j]=v;local dc,di=getXMLFloat(xml,p..'#dc'..j) or 0,getXMLFloat(xml,p..'#di'..j) or 0;assert(E.valid(dc) and dc>=0 and dc<1e15 and E.valid(di) and di>=0 and di<1e15,'invalid direct delivery');q.directConsumerDeliveries[j]=dc;q.directIndustryDeliveries[j]=di end;q.check={};for _,v in ipairs({'stock','farm','produced','sold','bought','desired','outputPlan','farmOverflow'}) do local z=getXMLFloat(xml,p..'#check'..v);assert(E.valid(z) and z>=0,'invalid live checkpoint');q.check[v]=z end;for _,v in ipairs({'directConsumerStock','directIndustryStock','directConsumerUsed','directIndustryUsed'}) do if hasXMLProperty(xml,p..'#check'..v) then local z=getXMLFloat(xml,p..'#check'..v);assert(E.valid(z) and z>=0);q.check[v]=z end end;a.rows[n]=q end
+    for i=0,4095 do local p=k..'.row('..i..')';if not hasXMLProperty(xml,p..'#name') then break end;local n=getXMLString(xml,p..'#name');assert(s.goods[n] and not a.rows[n],'invalid live good');local q={pending=getXMLFloat(xml,p..'#pending'),deliveries={},directConsumerDeliveries={},directIndustryDeliveries={},directConsumerPending=getXMLFloat(xml,p..'#directConsumerPending') or 0,directIndustryPending=getXMLFloat(xml,p..'#directIndustryPending') or 0};assert(E.valid(q.pending) and q.pending>=0 and q.pending<1e15 and E.valid(q.directConsumerPending) and q.directConsumerPending>=0 and q.directConsumerPending<1e15 and E.valid(q.directIndustryPending) and q.directIndustryPending>=0 and q.directIndustryPending<1e15,'invalid live sale');for j=1,slot do local v=getXMLFloat(xml,p..'#s'..j);assert(E.valid(v) and v>=0 and v<1e15,'invalid slot sale');q.deliveries[j]=v;local dc,di=getXMLFloat(xml,p..'#dc'..j) or 0,getXMLFloat(xml,p..'#di'..j) or 0;assert(E.valid(dc) and dc>=0 and dc<1e15 and E.valid(di) and di>=0 and di<1e15,'invalid direct delivery');q.directConsumerDeliveries[j]=dc;q.directIndustryDeliveries[j]=di end;q.check={};for _,v in ipairs({'stock','farm','produced','sold','bought','desired','outputPlan','farmOverflow'}) do local z=getXMLFloat(xml,p..'#check'..v);assert(E.valid(z) and z>=0,'invalid live checkpoint');q.check[v]=z end;for _,v in ipairs({'directConsumerStock','directIndustryStock','directConsumerUsed','directIndustryUsed','imports'}) do if hasXMLProperty(xml,p..'#check'..v) then local z=getXMLFloat(xml,p..'#check'..v);assert(E.valid(z) and z>=0);q.check[v]=z end end;a.rows[n]=q end
     s.liveRestore=a
 end
 function L.restore(s)

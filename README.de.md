@@ -1,16 +1,30 @@
-# Living Economy – v0.5.7.5 (erste öffentliche Alpha)
+# Living Economy – v0.5.8.1 (öffentliche Alpha)
 
 Wirtschaftserweiterung für den Landwirtschafts-Simulator 25. Ausgerichtet auf LS25 1.25.1.0 und 1.26.0.0 (modDesc 116), PC-Einzelspieler. Die bisherige Spielabnahme erfolgte mit älteren Entwicklungsständen unter 1.25.1.0; der Ingame-Test unter 1.26.0.0 steht noch aus. Die Währung folgt automatisch der Spieleinstellung (Euro, US-Dollar oder Pfund). Werte der Simulation und tatsächliche Buchungen bleiben unverändert. Erste öffentliche Alpha; ausschließlich auf gesicherten Testspielständen verwenden. Keine allgemeine ModHub-, Multiplayer- oder Modkompatibilitätsfreigabe. [English](README.md).
 
-## Neu in 0.5.7.5 – pixelgenaue Richtungssymbole
+## Neu in 0.5.8.1 – Hofnavigation und Feldzuordnung
 
-Navigations-, Seitenwechsel- und Warenflusspfeile werden anhand geglätteter, auf die realen Bildschirmpixel ausgerichteter Masken gezeichnet – unabhängig von DDS-Texturen und Schriftzeichen. Die Richtungshinweise unten sind größer und haben mehr Abstand. Die Historie und Prognose beginnen am selben aktuellen Marktpreis; das Modellband ist dezenter und wärmer gestaltet, und die Prognosestriche haben gleichmäßige Abstände. Gespeicherte Monatswerte und Prognoseberechnungen bleiben unverändert. Die Kartenabstände bleiben erhalten.
+- Bestände öffnen standardmäßig mit tatsächlich erkanntem positivem Ist-Bestand. Suche nach lokalisiertem Warennamen oder ID, Filter für freie, gebundene, leere, unbekannte Vorräte und Erntepotenzial sowie Sortierung nach Name und Mengen.
+- Eigene Felder und Anbauplanung erhalten separate Such-, Filter- und Sortierfunktionen. Über **Feld zuweisen** lässt sich ein eigenes Feld einer geplanten Frucht zuordnen. Mehrere Felder können nacheinander ausgewählt werden. Die erneute Auswahl entfernt das Feld; eine Zuweisung zu einer anderen Frucht ersetzt die bisherige Zuordnung. Flächen werden aus den erkannten Feldgrößen automatisch summiert.
+- Zuordnungen werden gespeichert. Nur erkannte eigene Felder mit eindeutiger stabiler ID zählen. Nicht mehr erkannte oder verkaufte Felder werden nicht eingerechnet; die Zuordnung bleibt für eine mögliche Wiedererkennung gespeichert. Manuelle Altflächen bleiben bis zur ersten Feldzuweisung der betreffenden Frucht erhalten und werden dann ersetzt; sie sind auch separat löschbar.
+- Rentabilität erhält Suche, Filter nach angebauten/geplanten Früchten, Vorräten, positivem Deckungsbeitrag oder verfügbaren Preisen sowie Sortierung nach Deckungsbeitrag, Erlös, Prognosepreis, Ertrag, direkten Kosten und Name. Ohne aktivierte Marktprognosen wird der aktuelle Marktpreis verwendet.
+- Alarme erhalten eigene Suche, Statusfilter und Sortierung.
+- Reine Planungs- und Navigationsänderungen: keine tatsächlichen Feldarbeiten, Lager-, Vertrags- oder Preisänderungen.
 
-Die Oberfläche nutzt die gesamte freie Menüfläche von der nativen Seitenleiste bis zum rechten Bildschirmrand und vom oberen Rand bis zur nativen Bedienleiste unten. Feste Außenabstände entfallen. Hintergrund und Karten sind neutral dunkelgrau im LS25-Stil; grüne Akzente sowie die getrennten Text- und Wertspalten des Redesigns bleiben erhalten.
+## Neu in 0.5.8.0 – Hofplanung und regionale Unternehmen
 
-Alle sieben Hauptbereiche haben ein dunkelgraues Dashboard: Übersicht, Warenmärkte (mit Warenbilanz, Lagerplanung und Prognosen), Nachrichten, Landwirtschaft, Industrie, Verträge und Einstellungen. Warensymbole werden aus den registrierten FillTypes des Spiels bezogen (auch unterstützte Multifruits); fehlende Symbole erhalten einen neutralen Platzhalter. Im LS25-Menü erscheint das neue weiße Drei-Balken-Symbol. Verträge stehen vor Einstellungen.
+- **Mein Hof:** erkannte eigene Felder und Lager, nominales Erntepotenzial, offene Vertragsmengen, geschätzte freie Vorräte, manuelle Anbauplanung, Lieferkalender und Deckungsbeitragsschätzung. Die Planung verändert keine realen Felder.
+- **Geschäftsbeziehungen:** erfolgreiche Vertragsabschlüsse erhöhen das Vertrauen virtueller Auftraggeber. Nach mindestens drei erfüllten Verträgen gibt positives Vertrauen bis zu 8 % Treuebonus auf neu veröffentlichte Festpreise. Bestehende Angebote und angenommene Verträge ändern ihren Preis nicht.
+- **Raten- und Rahmenverträge:** vollständig erfüllte Monatsraten werden automatisch gebucht; die letzte Rate wird bei der manuellen Abrechnung berücksichtigt. Ausgewählte Ernte-Rahmenverträge haben eine Mindestmenge von 60 % der Höchstmenge. Nach Erreichen der Mindestmenge ist eine Abrechnung möglich; Vertragsstrafen beziehen sich auf die fehlende Mindestmenge.
+- **Regionales Unternehmenswachstum:** virtuelle Produzenten verfolgen einen normierten operativen Ertrag, Auslastung und Kapital. Anhaltender Erfolg kann die Kapazität erhöhen, anhaltend schwache Auslastung und Erträge können sie reduzieren. Änderungen werden sechs Monate im Voraus angekündigt und können zukünftige Beschaffungsaufträge aus bereits vorhandenem Auftragsbudget erzeugen.
+- **Überregionaler Handel:** begrenzte Importe bei Versorgungsengpässen, kontrollierte Exporte bei Überschuss. Warenströme bleiben bilanziert; die Monatsbilanz zeigt Importe und Exporte.
+- **Alarme:** Nachrichten beobachteter Waren, Preisziele, Liefererinnerungen und Ratenauszahlungen als Spielbenachrichtigungen.
+- **Virtuelle Anbauplanung:** längerfristiger geglätteter Preistrend zusätzlich zum aktuellen Preis.
+- **Spielstände:** Planungen, Preisziele, Firmenzustände und ausgezahlte Raten werden gespeichert. Beim Update inmitten eines bereits begonnenen Altversionsmonats startet die neue physische Wirtschaftslogik automatisch zum nächsten Monatswechsel. Spielstand vorher sichern.
 
-Wirtschaftsberechnungen, Vertragspreise, Auszahlungen und Spielstandformat wurden nicht geändert. Bestehende Spielstände benötigen keine Migration. Die bisherige Oberfläche bleibt als Fallback erhalten, falls der neue Renderer unerwartet scheitert. Eine Spielabnahme in beiden LS25-Versionen steht noch aus.
+Die Oberfläche bleibt im bisherigen 0.5.7.7-Design und besitzt nun acht Hauptbereiche; „Verträge“ und „Mein Hof“ stehen vor den Einstellungen. Beide Sprachen sind in derselben ZIP enthalten. Ertrags- und Kostenschätzungen sind indikativ: unbekannte Lager, lose Ballen und Fahrzeuge werden nicht vollständig erfasst; Pacht, Maschinen und Arbeitskosten sind nicht enthalten. Firmenausbau betrifft keine realen Kartenproduktionen.
+
+Die synthetischen 100-Jahres-Tests und Renderer-Mocks liegen dem Quellcode bei; native Spielabnahme bleibt erforderlich. Multiplayer und andere Mod-Kompatibilitäten sind zurückgestellt.
 
 ## Was macht Living Economy?
 
