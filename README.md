@@ -1,12 +1,27 @@
 # Living Economy for Farming Simulator 25
 
-**Public alpha · v0.5.8.1 · PC singleplayer · GPL-3.0**
+**Public alpha · v0.5.8.3 · PC singleplayer · GPL-3.0**
 
 Living Economy adds a simulated agricultural economy to Farming Simulator 25. Rather than simply changing prices at random, it models regional agriculture, supply, industrial demand, final consumers, inventory and seasonal production. Sell now, store your harvest, plan a new crop or agree to a fixed-price delivery: your decisions interact with a changing market.
 
 [Deutsch](README.de.md) · [Changelog](CHANGELOG.md) · Development and testing: see `docs/DEVELOPMENT.md` in the source package
 
-> This is the first public alpha, not a fully validated stable release. This build targets both FS25 1.25.1.0 and 1.26.0.0 (modDesc 116). Earlier development builds were tested on FS25 1.25.1.0 on Illschwang. Native testing on 1.26.0.0 and broader map/mod compatibility checks are still required. Currency follows the game setting (EUR, USD or GBP) using the native formatter; simulation values and payments are unchanged. The mod supports German and English; it follows the game language at startup (other languages use English). Multiplayer is deliberately disabled.
+> This is a public alpha, not a fully validated stable release. This build targets both FS25 1.25.1.0 and 1.26.0.0 (modDesc 116). Earlier development builds were tested on FS25 1.25.1.0 on Illschwang. Native testing on 1.26.0.0 and broader map/mod compatibility checks are still required. Currency follows the game setting (EUR, USD or GBP) using the native formatter; simulation values and payments are unchanged. The mod supports German and English; it follows the game language at startup (other languages use English). Multiplayer is deliberately disabled.
+
+## New in 0.5.8.3 — Train exports, new businesses and forecasts
+
+- Deliver contracts through the native train export confirmation, including train destinations such as Erlengrat on Zielonka. Loading a train or rail silo does not count as a delivery. Matching native FS25 delivery missions have priority. Native train gameplay acceptance is still pending.
+- Virtual production sectors can attract one additional business after twelve consecutive viable months with output shortages and without a critical input shortage. Opening follows six months later. Its +20% nominal sector capacity uses the same physical supply chains and regional purchasing budget; it has its own buyer identity, trust and offers. The My Farm / Companies list shows the opening date; in-game notifications announce foundations and openings. Individual plant inventories and cash balances are not simulated separately.
+- Market and profitability forecasts requested in the menu run in small resumable steps. 6/12/24-month horizons reuse identical earlier scenario paths when the economic state is unchanged. The model still uses 31 live scenarios. Monthly contract/news calculations may still briefly block; native menu performance needs testing.
+- Full quantity coverage from 0.5.8.2 is retained, including all eligible commodities and silage variants.
+
+## New in 0.5.8.2 — Quantity economy for modded commodities
+
+- All eligible discovered selling-station goods visible in the price table now receive a regional litre balance when the live economy is enabled. Non-tradeable goods, hidden fill types and excluded supplies remain outside the simulation.
+- Native yields, calendars and supported physical recipes take precedence. Unlinked markets receive labelled estimates; their combined extra reference volume is limited to 30% of regional wheat throughput, at most 4% per commodity. This is not a measured physical replica of an unsupported map production chain.
+- Silage variants containing SILAGE in the internal fill-type identifier share one forage-equivalent budget, including maps replacing canonical SILAGE. Virtual milk production can substitute between variants. Native feeding and production recipes are not modified.
+- Existing in-progress months replay using the saved model; profile 5 takes effect at the next monthly boundary. Diagnostic export includes per-good MARKET_COVERAGE entries with mode, monthly reference, stock and target.
+- Large commodity catalogs can increase forecast processing time. Regional quantities are model estimates, not measured map inventories.
 
 ## New in 0.5.8.1 — My Farm navigation and field assignment
 
@@ -76,7 +91,7 @@ The percentage refers to the effective price at the designated station when the 
 To deliver:
 
 1. Select an offer under **Contracts**, check the amount, fixed price, delivery window and destination, then accept it.
-2. Use the map marker to locate the real selling station. With **Auto allocation: On**, unload the correct commodity normally during the allowed delivery window.
+2. Use the map marker to locate the real selling station. With **Auto allocation: On**, unload the correct commodity normally during the allowed delivery window. For a train export destination, load the rented train and confirm the native sale at the map boundary.
 3. The matching farm, commodity and station determine which contract receives the delivery; among matching orders the earliest deadline or a manually selected priority is used. Native delivery missions are conservatively prioritised.
 4. Goods assigned to the contract are paid at settlement, rather than immediately at the market rate. Any unrestricted surplus is sold normally. After delivering the quantity, open **My contracts** and settle the contract (**Settle contract**).
 5. Switch to **Free sales** for unrestricted sales. Recurring deliveries are limited to the cumulative amount currently due; default or cancellation can generate a penalty.
@@ -103,7 +118,7 @@ When reporting a problem, include the mod and FS25 versions, map, relevant mods,
 
 ## Roadmap
 
-- **0.5.6.x:** public alpha feedback, balancing, localisation refinements and compatibility fixes.
+- **0.5.8.x:** public alpha gameplay acceptance, train export validation, balancing and performance refinements.
 - **0.6.0:** planned agricultural futures and expanded market planning.
 - **Later:** multiplayer synchronisation and dedicated-server support, expanded business relationships and supply chains.
 

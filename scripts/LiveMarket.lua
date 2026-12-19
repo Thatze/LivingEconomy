@@ -11,7 +11,7 @@ local function clone(t) local a={} for k,v in pairs(t) do a[k]=type(v)=='table' 
 local function add(t,k,v) t[k]=(t[k] or 0)+v end
 local function sum(t) local a=0 for _,v in pairs(t) do a=a+v end return a end
 L.count=12
-L.profile=4
+L.profile=5
 -- Additional regional primary sources. Reference throughput is a gameplay
 -- proxy, not measured acreage or a census. Only catalogued primary goods.
 L.primary={SORGHUM=.75,SUNFLOWER=.60,SOYBEAN=.70,RICE=.60,RICELONGGRAIN=.45,SUGARBEET=2,POTATO=1.5,SUGARCANE=1.3,GRAPE=.55,OLIVE=.45,WOOL=.20,COTTON=.45,STRAW=.75,GRASS_WINDROW=2,DRYGRASS_WINDROW=3,SUGARBEET_CUT=0}
@@ -32,9 +32,42 @@ function L.rawSources(s)
         end
     end
     if a.STRAW and E.valid(s.strawReference) and s.strawReference>0 then local scale=s.regionMode=='fixed' and s.regionScale/(s.autoAreaScale or s.regionScale) or 1;a.STRAW=math.max(1000,s.strawReference*scale) end
-    if a.DRYGRASS_WINDROW then a.DRYGRASS_WINDROW=math.max(a.DRYGRASS_WINDROW,(E.reference(s,'SILAGE') or 200000)*.45) end
+    if a.DRYGRASS_WINDROW then local ref=(s.liveProfile or L.profile)>=5 and E.virtualReference.SILAGE*(s.regionScale or 1) or (E.reference(s,'SILAGE') or 200000);a.DRYGRASS_WINDROW=math.max(a.DRYGRASS_WINDROW,ref*.45) end
     if s.multiCrops then for n,q in pairs(s.multiCrops) do if not E.virtualReference[n] and s.goods[n] and (not s.activeNames or s.activeNames[n]) then a[n]=q.ref end end end
-    return a
+    if (s.liveProfile or L.profile)<5 then return a end
+    -- All silage fill types share ONE regional silage budget (including maps
+    -- replacing SILAGE entirely). Legacy compatibility fill types get a small
+    -- share; no extra acreage/production is invented per variety.
+    local all,score=W.silageWeights(s)
+    local budget=E.virtualReference.SILAGE*(s.regionScale or 1)
+    if s.multiCrops then
+        -- Profile 5 persists the calibrated shared pool even on replacement
+        -- maps with no canonical SILAGE. Profile 4's single master is also valid.
+        local grass=s.multiCrops.GRASS_WINDROW
+        if grass and grass.ha==0 and grass.source:find('shared-grass',1,true) then budget=grass.ref*.40/(.25*1.05)
+        else
+            local total=0
+            for _,n in ipairs(keys(s.multiCrops)) do local q=s.multiCrops[n]
+                if W.isSilage(n) and q.ha==0 and q.source:find('shared-grass',1,true) then total=total+q.ref end
+            end
+            if total>0 then budget=total end
+        end
+    end
+    for n,w in pairs(all) do a[n]=budget*w/score end
+    -- Unknown tradeable roots receive a modest, explicitly estimated market
+    -- reference. All uncovered goods share at most 30% of regional wheat
+    -- throughput, capped at 4% each. Never multiply a whole market by the
+    -- number of modded fill types. Actual supported recipes take precedence.
+    local unknown={}
+    for _,n in ipairs(keys(s.goods)) do
+        if (not s.activeNames or s.activeNames[n]) and not E.virtualReference[n] and not a[n] then unknown[#unknown+1]=n end
+    end
+    local fallback={};local benchmark=E.reference(s,'WHEAT') or wheat;local ref=math.min(benchmark*.04,benchmark*.30/math.max(1,#unknown))
+    for _,n in ipairs(unknown) do
+        fallback[n]=ref
+        if not (s.industryRecipes and s.industryRecipes[n]) then a[n]=ref end
+    end
+    return a,fallback
 end
 local weights={0,1,2,3,4,5,6,6,5,4,3,2};local weightSum=sum(weights)
 L.fields={tradeImports=0,quantityRef=0,quantityCapacity=0,quantityPlan=0,quantityMade=0,quantityConsumer=0,quantityConsumed=0,quantityInputWanted=0,quantityInputUsed=0,quantityMonth=0,watch=0,directConsumerStock=0,directIndustryStock=0,directConsumerUsed=0,directIndustryUsed=0,directConsumerReceived=0,directIndustryReceived=0}
@@ -51,6 +84,23 @@ function L.graph(s)
     for n,v in pairs(s.liveRawRefs or {}) do available[n]=v end
     -- Experimental regional feed conversion, not native husbandry rations.
     -- Reserve a bounded baseline share before allocating native recipes.
+    if (s.liveProfile or L.profile)>=5 and available.DRYGRASS_WINDROW then
+        local feeds,total,herd={},0,0
+        for _,n in ipairs(keys(available)) do if W.isSilage(n) then feeds[n]=available[n];total=total+available[n] end end
+        for _,n in ipairs({'MILK','BUFFALOMILK','GOATMILK'}) do herd=herd+(available[n] or 0) end
+        if total>0 and herd>0 then
+            local scale=math.min(1,total*.35/(herd*.20),available.DRYGRASS_WINDROW*.35/(herd*.10))
+            for _,n in ipairs({'MILK','BUFFALOMILK','GOATMILK'}) do if available[n] then
+                local ref=available[n];local cap=ref/.70*scale
+                refs[n]=ref;capacity[n]=cap
+                for _,feed in ipairs(keys(feeds)) do
+                    local part=cap*feeds[feed]/total
+                    routes[#routes+1]={out=n,inputs={[feed]=.20,DRYGRASS_WINDROW=.10},capacity=part,signature='regional-feed-v5:'..n..':'..feed..':'..string.format('%.12g',part),livestock=true,silageFeed=feed}
+                    add(baseInput,feed,part*.70*.20);add(baseInput,'DRYGRASS_WINDROW',part*.70*.10)
+                end
+            end end
+        end
+    else
     if (s.liveProfile or L.profile)>=2 and available.SILAGE and available.DRYGRASS_WINDROW then
         local herd=0;for _,n in ipairs({'MILK','BUFFALOMILK','GOATMILK'}) do herd=herd+(available[n] or 0) end
         if herd>0 then
@@ -62,6 +112,7 @@ function L.graph(s)
                 add(baseInput,'SILAGE',cap*.70*.20);add(baseInput,'DRYGRASS_WINDROW',cap*.70*.10)
             end end
         end
+    end
     end
     -- Modelled primary egg production with a shared grain budget. This is
     -- not the native chicken diet or a measured herd population.
@@ -111,15 +162,23 @@ function L.graph(s)
 end
 function L.configure(s)
     s.liveProfile=s.liveProfile or L.profile
-    s.liveRawRefs=L.enabled(s) and L.rawSources(s) or {}
-    s.quantityMode=L.enabled(s) and s.chainsEnabled and s.industryEnabled or false
-    if not s.quantityMode then s.quantityRefs={};s.quantityGraph=nil;return {},{},{},{} end
-    local c=s.quantityGraph
-    if not c or c.source~=s.industryRecipes or c.field~=s.fieldArea or c.scale~=s.regionScale or c.mode~=s.regionMode or c.profile~=s.liveProfile or c.multi~=s.multiCrops then
-        local refs,base,routes,capacity=L.graph(s)
-        c={source=s.industryRecipes,field=s.fieldArea,scale=s.regionScale,mode=s.regionMode,profile=s.liveProfile,multi=s.multiCrops,refs=refs,base=base,routes=routes,capacity=capacity};s.quantityGraph=c
+    local raw,fallback={},{}
+    if L.enabled(s) then raw,fallback=L.rawSources(s);fallback=fallback or {} end
+    s.liveRawRefs=raw;s.marketFallback={}
+    local function finish(refs)
+        for n,v in pairs(fallback) do
+            if not refs[n] then raw[n]=v;s.marketFallback[n]=true end
+        end
     end
-    s.quantityRefs=c.refs
+    s.quantityMode=L.enabled(s) and s.chainsEnabled and s.industryEnabled or false
+    if not s.quantityMode then s.quantityRefs={};s.quantityGraph=nil;finish(s.quantityRefs);return {},{},{},{} end
+    local c=s.quantityGraph
+    local catalog=(s.liveProfile or L.profile)>=5 and table.concat(keys(s.activeNames or s.goods),'|') or nil
+    if not c or c.source~=s.industryRecipes or c.field~=s.fieldArea or c.scale~=s.regionScale or c.mode~=s.regionMode or c.profile~=s.liveProfile or c.multi~=s.multiCrops or c.catalog~=catalog then
+        local refs,base,routes,capacity=L.graph(s)
+        c={source=s.industryRecipes,field=s.fieldArea,scale=s.regionScale,mode=s.regionMode,profile=s.liveProfile,multi=s.multiCrops,catalog=catalog,refs=refs,base=base,routes=routes,capacity=capacity};s.quantityGraph=c
+    end
+    s.quantityRefs=c.refs;finish(c.refs)
     return c.refs,c.base,clone(c.routes),c.capacity
 end
 local function shadow(s)
@@ -144,36 +203,59 @@ end
 L.forageInputs={GRASS_WINDROW=1,DRYGRASS_WINDROW=1.10,SILAGE=1.05}
 function L.allocateForage(s,t,rows)
     if (s.liveProfile or L.profile)<4 then return nil end
-    local grass=rows.GRASS_WINDROW
-    if not grass or grass.manufactured or not rows.DRYGRASS_WINDROW or not rows.SILAGE then return nil end
+    local source='GRASS_WINDROW';local inputs=L.forageInputs
+    if (s.liveProfile or L.profile)>=5 then
+        inputs={}
+        for _,n in ipairs(keys(rows)) do
+            if not rows[n].manufactured then
+                if W.isSilage(n) then inputs[n]=1.05
+                elseif L.forageInputs[n] then inputs[n]=L.forageInputs[n] end
+            end
+        end
+        -- Preserve the legacy independent sources on maps without silage.
+        local hasSilage=false;for n in pairs(inputs) do if W.isSilage(n) then hasSilage=true;break end end
+        if not hasSilage then return nil end
+        if not rows[source] or not inputs[source] then source=keys(inputs)[1] end
+    else
+        local grass=rows.GRASS_WINDROW
+        if not grass or grass.manufactured or not rows.DRYGRASS_WINDROW or not rows.SILAGE then return nil end
+    end
     local annual,weightsTotal=0,0;local scores,eff={},{}
-    local prod=W.effects(t.goods.GRASS_WINDROW,s.month,s.eventsEnabled)
-    local crop=W.multiCrop(s,'GRASS_WINDROW') or W.extraCrops.GRASS_WINDROW
-    for _,n in ipairs(keys(L.forageInputs)) do
+    local prod=W.effects(t.goods[source],s.month,s.eventsEnabled)
+    local crop=W.multiCrop(s,'GRASS_WINDROW') or ((s.liveProfile or L.profile)>=5 and W.cropFor(s,source)) or W.extraCrops.GRASS_WINDROW
+    for _,n in ipairs(keys(inputs)) do
         local q=rows[n];if q.manufactured then return nil end
-        local c=L.forageInputs[n];annual=annual+q.ref*12*c
+        local c=inputs[n];annual=annual+q.ref*12*c
         local g=s.goods[n];local target=g.tradeTargetLitres>0 and g.tradeTargetLitres or q.ref*W.tradeTarget(n)
         local gap=clamp(1-(q.opening+q.farmOpening*.35)/math.max(1,target),-1,1)
         local score=q.ref*c*clamp(1+.30*gap+.20*(q.price-1),.65,1.35)
         scores[n]=score;weightsTotal=weightsTotal+score
-        -- Grass shock applies to the shared cut; product-specific disruptions
-        -- additionally constrain conversion, not the independent grass supply.
-        eff[n]=n=='GRASS_WINDROW' and 1 or clamp(W.effects(t.goods[n],s.month,s.eventsEnabled),0,1)
+        eff[n]=n==source and 1 or clamp(W.effects(t.goods[n],s.month,s.eventsEnabled),0,1)
     end
-    local pool=annual*(crop.harvest[s.month%12] or 0)*clamp(t.goods.GRASS_WINDROW.lastYield or 1,.45,1.55)*prod
-    local a={pool=pool,loss=0,alloc={}}
+    local pool=annual*(crop.harvest[s.month%12] or 0)*clamp(t.goods[source].lastYield or 1,.45,1.55)*prod
+    local a={pool=pool,loss=0,alloc={},inputs=inputs}
     for _,n in ipairs(keys(scores)) do
         local input=pool*scores[n]/weightsTotal;local usable=input*eff[n]
-        rows[n].harvest=usable/L.forageInputs[n];a.alloc[n]=input;a.loss=a.loss+input-usable
+        rows[n].harvest=usable/inputs[n];a.alloc[n]=input;a.loss=a.loss+input-usable
     end
     return a
 end
 function L.begin(s)
     if s.live then return s.live end
+    -- A station may expose a new fill type mid-month. Freeze the simulated
+    -- catalog at opening; on restore row IDs are the saved active catalog.
+    local actualActive=s.activeNames
+    local frozen
+    if (s.liveProfile or L.profile)>=5 then
+        frozen={}
+        for n in pairs(s.liveRestore and s.liveRestore.rows or s.activeNames or s.goods) do frozen[n]=true end
+        s.activeNames=frozen
+    end
     local refs,baseInput,routes,capacity=L.configure(s)
     s.quantityRefs=refs
     local t=shadow(s);assert(legacyAdvance(t,s.month+1))
-    local live={month=s.month,slot=0,rows=t.captureLive,next=t,routes=routes,capacity=capacity,baseInput=baseInput}
+    local live={month=s.month,slot=0,rows=t.captureLive,next=t,routes=routes,capacity=capacity,baseInput=baseInput,activeCatalog=frozen,names=keys(t.captureLive)}
+    s.activeNames=actualActive
     t.captureLive=nil
     local inputWanted,outputPlan={},{}
     if LEFarmEconomy and LEFarmEconomy.active(s) then live.capacity=copy(capacity);for _,r in ipairs(routes)do local f=LEFarmEconomy.capacity(s,r);live.capacity[r.out]=(live.capacity[r.out] or 0)+r.capacity*(f-1);r.capacity=r.capacity*f;if f~=1 then r.signature=r.signature..':business:'..string.format('%.10g',f)end end end
@@ -184,7 +266,7 @@ function L.begin(s)
     end
     if (s.liveProfile or L.profile)>=4 then
         local groups={}
-        for _,r in ipairs(routes) do if not r.livestock then groups[r.out]=groups[r.out] or {};groups[r.out][#groups[r.out]+1]=r end end
+        for _,r in ipairs(routes) do if not r.livestock or r.silageFeed then groups[r.out]=groups[r.out] or {};groups[r.out][#groups[r.out]+1]=r end end
         for _,out in ipairs(keys(groups)) do
             local group=groups[out]
             if #group>1 then
@@ -255,7 +337,7 @@ function L.applyObserved(s,a)
     for i,r in ipairs(l.routes) do local v=a.routes[i];assert(v and v.signature==r.signature and v.out==r.out,'forecast route mismatch');r.made=v.made;r.lastMade=v.made end
     if l.forage then
         l.forage.observedSlot=a.slot;l.forage.observedEquivalent=0
-        for n,c in pairs(L.forageInputs) do l.forage.observedEquivalent=l.forage.observedEquivalent+l.rows[n].produced*c end
+        for n,c in pairs(l.forage.inputs or L.forageInputs) do l.forage.observedEquivalent=l.forage.observedEquivalent+l.rows[n].produced*c end
     end
     l.slot=a.slot;L.verify(s)
 end
@@ -288,7 +370,7 @@ end
 -- so no same-slot instant chain or duplicated input consumption is possible.
 function L.step(s)
     local l=s.live or L.begin(s);if l.slot>=L.count then return false end
-    local i=l.slot+1;local names=keys(l.rows);local ratios={}
+    local i=l.slot+1;local names=l.names or keys(l.rows);local ratios={}
     for _,n in ipairs(names) do
         local q=l.rows[n];local w=W.cropFor(s,n) and weights[i]/weightSum or 1/L.count
         local h=q.manufactured and 0 or q.harvest*w
@@ -364,7 +446,7 @@ function L.verify(s)
         for _,r in ipairs(l.routes) do add(made,r.out,r.made);for n,v in pairs(r.inputs) do add(used,n,r.made*v) end end
         if l.forage then
             local produced=0;local fraction=0;for i=(l.forage.observedSlot or 0)+1,l.slot do fraction=fraction+weights[i]/weightSum end
-            for n,c in pairs(L.forageInputs) do produced=produced+l.rows[n].produced*c end
+            for n,c in pairs(l.forage.inputs or L.forageInputs) do produced=produced+l.rows[n].produced*c end
             assert(math.abs(produced-(l.forage.observedEquivalent or 0)-(l.forage.pool-l.forage.loss)*fraction)<math.max(.00001,l.forage.pool*1e-8),'shared forage conservation')
         end
         for n,q in pairs(l.rows) do verify(q);local tol=math.max(.00001,(q.produced+q.used)*1e-8)
@@ -399,7 +481,7 @@ function L.finish(s,noAttribution)
         for n,q in pairs(l.rows) do
             local g=t.goods[n]
             for _,ev in ipairs(W.activeEvents(t,g,s.month)) do
-                local a=copy(s);a.goods={};a.live=nil;a.liveRestore=nil;a.liveExclude={name=n,code=ev.code,start=ev.startMonth}
+                local a=copy(s);a.goods={};a.live=nil;a.liveRestore=nil;a.liveExclude={name=n,code=ev.code,start=ev.startMonth};if l.activeCatalog then a.activeNames=l.activeCatalog end
                 for name,old in pairs(s.goods) do a.goods[name]=copy(old);a.goods[name].history={};a.goods[name].tradeHistory=nil end
                 local alt=L.begin(a)
                 for i=1,L.count do for name,x in pairs(alt.rows) do x.pending=(l.rows[name] and l.rows[name].deliveries[i]) or 0;x.directConsumerPending=(l.rows[name] and l.rows[name].directConsumerDeliveries[i]) or 0;x.directIndustryPending=(l.rows[name] and l.rows[name].directIndustryDeliveries[i]) or 0 end;L.step(a) end
@@ -423,6 +505,7 @@ function L.finish(s,noAttribution)
         end
     end
     if LEFarmEconomy and not noAttribution then LEFarmEconomy.closeMonth(s,l) end
+    if (s.liveProfile or L.profile)<5 then s.multiYear=nil end
     s.month=t.month;s.plantYear=t.plantYear;s.live=nil;s.liveProfile=L.profile;s.forecastDeliveries=nil;s.forecastObserved=nil;s.forecastPublicEvents=nil
     return true
 end
@@ -495,7 +578,7 @@ function L.read(xml,s)
         end
     end
     local k='livingEconomy.live';s.liveProfile=hasXMLProperty(xml,'livingEconomy#liveProfile') and getXMLInt(xml,'livingEconomy#liveProfile') or (hasXMLProperty(xml,k..'#slot') and 1 or L.profile)
-    assert(s.liveProfile==1 or s.liveProfile==2 or s.liveProfile==3 or s.liveProfile==L.profile,'unknown live model profile')
+    assert(s.liveProfile==1 or s.liveProfile==2 or s.liveProfile==3 or s.liveProfile==4 or s.liveProfile==L.profile,'unknown live model profile')
     if not hasXMLProperty(xml,k..'#slot') then s.liveProfile=L.profile;return end
     local slot=getXMLInt(xml,k..'#slot');local sig=getXMLInt(xml,k..'#signature');assert(E.valid(slot) and slot%1==0 and slot>=0 and slot<L.count and E.valid(sig),'invalid live header')
     local a={slot=slot,signature=sig,rows={}}
@@ -524,8 +607,8 @@ function L.planning(s,n,nativePlanting)
 end
 function L.mode(s,n)
     local q=s.live and s.live.rows[n]
-    if q then return q.manufactured and 'recipe' or 'primary' end
-    if s.live and (s.liveProfile or L.profile)<L.profile then return 'migration' end
+    if q then return q.manufactured and 'recipe' or (s.marketFallback and s.marketFallback[n]) and 'estimated' or ((s.liveProfile or 0)>=5 and W.isSilage(n)) and 'forage' or 'primary' end
+    if s.live and ((s.liveProfile or L.profile)<L.profile or (L.enabled(s) and s.activeNames and s.activeNames[n])) then return 'migration' end
     return 'index'
 end
 L.keys=keys
@@ -548,7 +631,7 @@ function L.fixture(seed,period)
 end
 function L.audit()
     local function close(a,b,tol) assert(math.abs(a-b)<(tol or 1e-5),tostring(a)..' ~= '..tostring(b)) end
-    local s=L.fixture(921,0)
+    local s=L.fixture(921,0);s.liveProfile=4;s.quantityGraph=nil
     for _,g in pairs(s.goods) do g.farmStock=0;g.tradeStock=0;g.ledgerActive=1;g.ledgerMonth=-1;g.virtualMonth=-1 end
     local l=L.begin(s);assert(l.rows.FLOUR and l.rows.BREAD and l.rows.CAKE and not l.rows.UNSUPPORTED and not l.rows.LOOP)
     L.progress(s,1);L.verify(s);close(l.rows.FLOUR.produced,0);close(l.rows.BREAD.produced,0);assert(l.rows.WHEAT.unmet>0)

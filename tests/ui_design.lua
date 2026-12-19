@@ -329,6 +329,18 @@ click(160,512);assert(s.goods.OAT.watch~=(was or 0))
 draw('28r_alert_after_toggle',function()ui.farmFilterAlerts='watched'end);assert(hasLabel(D.title('OAT')))
 -- Empty search is reset and no other tab shares the query.
 draw('28s_alert_no_matches',function()assert(U.applySearch(ui,'searchFarmAlerts','__NOT_A_COMMODITY__'))end);assert(not hasLabel(D.title('OAT')))
+-- New company status and pending forecast render without overlaps.
+s.business.MILK.foundedAt=s.month+5
+draw('29_foundation_planned',function()ui.farmMode='companies';ui.farmOffset=0 end)
+assert(hasLabel(LEMarketLocale.buyer(C.foundedName(s,'MILK'),D.title)))
+s.business.MILK.foundedAt=s.month
+draw('29a_foundation_open',function()end)
+W.cancelForecast(s);m.asyncForecast=true;m.uiRevision=(m.uiRevision or 0)+1
+ui.farmProfitCache=nil
+draw('29b_forecast_pending',function()ui.tab=2;ui.selected='OAT';ui.flowDetail=false;ui.planning=false;ui.showForecast=true;ui.forecastHorizon=24 end)
+assert(W.forecastPending(s))
+draw('29c_profit_pending',function()ui.tab=8;ui.farmMode='profit';ui.farmOffset=0;ui.farmFilterProfit='all' end)
+W.cancelForecast(s);m.asyncForecast=false;m.uiRevision=m.uiRevision+1
 s.businessStart=nil;s.business=nil
 draw('13_storage',function()ui.tab=2;ui.selected='WHEAT';ui.planning=false;ui.flowDetail=true;ui.flowLive=false;ui.flowSupply=true end)
 draw('14_month',function()ui.flowSupply=false;ui.flowLive=false end)

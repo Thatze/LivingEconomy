@@ -1,6 +1,21 @@
-# Living Economy – v0.5.8.1 (öffentliche Alpha)
+# Living Economy – v0.5.8.3 (öffentliche Alpha)
 
-Wirtschaftserweiterung für den Landwirtschafts-Simulator 25. Ausgerichtet auf LS25 1.25.1.0 und 1.26.0.0 (modDesc 116), PC-Einzelspieler. Die bisherige Spielabnahme erfolgte mit älteren Entwicklungsständen unter 1.25.1.0; der Ingame-Test unter 1.26.0.0 steht noch aus. Die Währung folgt automatisch der Spieleinstellung (Euro, US-Dollar oder Pfund). Werte der Simulation und tatsächliche Buchungen bleiben unverändert. Erste öffentliche Alpha; ausschließlich auf gesicherten Testspielständen verwenden. Keine allgemeine ModHub-, Multiplayer- oder Modkompatibilitätsfreigabe. [English](README.md).
+Wirtschaftserweiterung für den Landwirtschafts-Simulator 25. Ausgerichtet auf LS25 1.25.1.0 und 1.26.0.0 (modDesc 116), PC-Einzelspieler. Die bisherige Spielabnahme erfolgte mit älteren Entwicklungsständen unter 1.25.1.0; der Ingame-Test unter 1.26.0.0 steht noch aus. Die Währung folgt automatisch der Spieleinstellung (Euro, US-Dollar oder Pfund). Werte der Simulation und tatsächliche Buchungen bleiben unverändert. Öffentliche Alpha; ausschließlich auf gesicherten Testspielständen verwenden. Keine allgemeine ModHub-, Multiplayer- oder Modkompatibilitätsfreigabe. [English](README.md).
+
+## Neu in 0.5.8.3 – Zuglieferungen, Unternehmensneugründungen und Prognosen
+
+- Zugexporte werden beim bestätigten nativen Verkauf einem passenden Vertrag zugeordnet, z. B. auf Zielonka nach Erlengrat. Einlagerung im Bahnsilo oder Beladung des Zuges ist noch keine Lieferung. LS25-Lieferaufträge haben Vorrang. Die native Spielabnahme steht aus.
+- Virtuelle Produktionssektoren können nach zwölf wirtschaftlich tragfähigen Monaten mit Absatzbedarf und ohne akute Rohstoffunterversorgung je einen weiteren Betrieb anziehen. Die Eröffnung erfolgt sechs Monate nach Ankündigung. Die zusätzlichen 20 % nominaler Sektorkapazität nutzen dieselben bilanzierten Warenströme und Beschaffungsbudgets. Eigener Auftraggeber, Vertrauen und Aufträge; unter Mein Hof / Unternehmen erscheinen Gründungs-/Eröffnungsdaten. Ankündigung und Eröffnung werden im Spiel gemeldet. Keine separate physische Anlage oder einzelbetriebliche Lager-/Kontensimulation.
+- Menüprognosen und Rentabilität werden in kleinen fortsetzbaren Schritten berechnet; beim Wechsel von 6 auf 12 oder 24 Monate werden abgeschlossene Szenarien weitergeführt statt wiederholt. 31 Live-Szenarien bleiben erhalten. Monatliche Auftrags- bzw. Nachrichtenberechnungen können weiterhin kurz blockieren; native Performance noch nicht gemessen.
+- Alle Änderungen aus 0.5.8.2 einschließlich vollständiger Mengenwirtschaft für erkannte handelbare Waren bleiben enthalten.
+
+## Neu in 0.5.8.2 – Mengenwirtschaft für Mod-Waren
+
+- Jede von Living Economy erkannte, verkäufliche und in der Preisliste sichtbare Ware erhält bei vollständig aktivierter Live-Wirtschaft eine regionale Literbilanz. Betriebsmittel, unsichtbare FillTypes und nicht handelbare Güter bleiben absichtlich ausgenommen.
+- Native Erträge, Kalender und physisch modellierbare Rezepte haben Vorrang. Nicht angebundene Märkte erhalten gekennzeichnete Schätzwerte; die Summe der zusätzlichen Referenzen ist auf 30 % des regionalen Weizenumsatzes begrenzt (je Ware maximal 4 %). Solche Güter gelten nicht als exakt nachgebildete Kartenproduktionen.
+- Silagearten mit SILAGE im internen FillType-Namen teilen sich einen gemeinsamen Futterpool. Das gilt auch für Karten ohne klassische SILAGE. Die geschätzte Milchwirtschaft kann zwischen mehreren Silagearten wechseln. Die tatsächlichen Fütterungsregeln und Rezepturen von LS25 werden nicht verändert.
+- Bestehende Spielstände mit einem begonnenen Monat laufen zunächst im bisherigen Modell weiter. Ab dem nächsten Monatswechsel greift Profil 5. Der Diagnoseexport enthält MARKET_COVERAGE pro Ware mit Modell, Monatsreferenz, Bestand und Ziel.
+- Sehr große Warenkataloge können längere Prognoseberechnungen verursachen. Die tatsächlichen Mengen sind regionale Modellwerte, keine Messung realer Kartenlager.
 
 ## Neu in 0.5.8.1 – Hofnavigation und Feldzuordnung
 
@@ -104,10 +119,10 @@ Die Schwelle ist das Minimum aus 50 % der Sicherheitsreserve, 25 % des Ziellager
 
 Die Abgabestellen sind tatsächliche Verkaufsstationen der Karte, die die Ware akzeptieren; der fiktive Auftraggeber ist davon unabhängig. Beispiel: Ein Pferdehof bestellt Heu, der Vertrag nennt den lokalen Landhandel als Übergabepunkt. Die Mod erzeugt weder neue reale Firmen noch zusätzliche Abladetrigger. Bei eindeutiger Verkaufsstation wird das Ziel markiert.
 
-- Bei aktiviertem Vertragsmodus passende Ware im Fenster normal abladen. Abgleich per Betrieb, Ware und echter Abgabestelle; unterschiedliche Waren kollidieren nicht. Gleichartige Verträge werden nach frühester Lieferfrist und anschließend ID bedient; optional kann ein eigener Vertrag priorisiert werden.
+- Bei aktiviertem Vertragsmodus passende Ware im Fenster normal abladen. Zugexporte erst durch den bestätigten Verkauf an der Kartengrenze erfüllen. Abgleich per Betrieb, Ware und echter Abgabestelle; unterschiedliche Waren kollidieren nicht. Gleichartige Verträge werden nach frühester Lieferfrist und anschließend ID bedient; optional kann ein eigener Vertrag priorisiert werden.
 - Die zugehörige Vertragsmenge wird nicht sofort zum Marktpreis ausgezahlt; der Überschuss wird normal vergütet. Nach 100 % Lieferung in Meine Verträge „Vertrag abrechnen“. Freier Verkauf ist jederzeit ausdrücklich umschaltbar.
-- Liefervereinbarungen erlauben nur die bis zum jeweiligen Monat fällige kumulierte Menge. Fehlende Monatsraten können bis zur Schlussfrist nachgeholt, zukünftige Raten nicht im Voraus geliefert werden. Abrechnung erfolgt bei Abschluss, nicht je Monat.
-- Ein Handelsauftrag geht in das zentrale regionale Handelslager, Direktverbrauch bzw. Industrie in getrennte regionale virtuelle Vorratspools. Diese decken bestehenden simulierten Verbrauch bzw. bestehenden Rezeptbedarf zuerst und beeinflussen dadurch indirekt Handelsnachfrage. Die direkte Menge wird **nicht auch** als Handelszufluss verbucht. Unverbrauchte Direktvorräte bleiben erhalten. Verbraucher- und Industriepools sind nach Ware aggregiert, nicht einzelne reale oder individuell simulierte Unternehmen. Bei reinen Preisindexwaren ohne physisches Modell bleibt die Zuordnung vertraglich; es entsteht kein fiktiver physischer Lagerbestand.
+- Liefervereinbarungen erlauben nur die bis zum jeweiligen Monat fällige kumulierte Menge. Fehlende Monatsraten können bis zur Schlussfrist nachgeholt, zukünftige Raten nicht im Voraus geliefert werden. Vollständig erfüllte Monatsraten werden automatisch ausgezahlt; die letzte Rate wird bei Abschluss berücksichtigt.
+- Ein Handelsauftrag geht in das zentrale regionale Handelslager, Direktverbrauch bzw. Industrie in getrennte regionale virtuelle Vorratspools. Diese decken bestehenden simulierten Verbrauch bzw. bestehenden Rezeptbedarf zuerst und beeinflussen dadurch indirekt Handelsnachfrage. Die direkte Menge wird **nicht auch** als Handelszufluss verbucht. Unverbrauchte Direktvorräte bleiben erhalten. Verbraucher- und Industriepools sind nach Ware aggregiert, nicht einzelne reale oder individuell simulierte Unternehmen. Bei deaktivierter Live-Mengenwirtschaft oder noch nicht aufgenommenen Waren gibt es keine aktuelle Literbilanz.
 - Bei Kündigung oder Fristablauf: Vergütung gelieferter Menge abzüglich 10 % des Festwerts der Restmenge (Straffreiheit bei bestätigten technischen Abweichungen). Native LS25-Verträge werden bei möglicher Konkurrenz konservativ priorisiert. Eine Überschussmenge aus derselben konkurrierenden Missionstransaktion wird nicht automatisch umgelegt.
 
 ## Menü und Sprache
@@ -130,7 +145,7 @@ Optimal: Spielversion, Living-Economy-Version, Karte, relevante weitere Mods, er
 
 ## Roadmap
 
-- 0.5.6.x: öffentliche Alpha, Feedback, Balancing, Karten- und Modkompatibilität, Verbesserung der Übersetzung.
+- 0.5.8.x: öffentliche Alpha, Spielabnahme der Zugexporte, Feedback, Balancing und Performance.
 - 0.6.0: Agrarbörse und Warentermingeschäfte (geplant).
 - Später: Multiplayer-Synchronisierung, Unternehmensplanung und erweiterte Versorgungsketten.
 

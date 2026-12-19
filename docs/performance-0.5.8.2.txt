@@ -1,0 +1,2 @@
+6M CPU seconds	3.349389	113
+24M CPU seconds	14.231225

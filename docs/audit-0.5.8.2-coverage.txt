@@ -1,0 +1,7 @@
+PASS 53 active goods, all litre balances; bounded fallback budget, native crop dates, physical recipes, cycles isolated, shared silage and feed, player sale
+PASS replacement silage (no canonical SILAGE), no industry/chains, 80/320/1280 ha, many niche markets
+PASS profile 4 migration, profile 5 XML replay, catalog addition at next month, no duplicate injections
+PASS multifruit forecast litre flows and isolation
+PASS 100 years / 80 ha / 38 markets | max unserved-volume 9.4% (GPS_SILAGE_LEGACY) | max near-full months 0/1200 | Grass silage unserved 2.4% pressure 0.72..1.31 | imports 11671020 exports 236607
+PASS 100 years / 320 ha / 38 markets | max unserved-volume 9.4% (GPS_SILAGE_LEGACY) | max near-full months 0/1200 | Grass silage unserved 2.4% pressure 0.72..1.31 | imports 46684082 exports 946428
+PASS 100 years / 1280 ha / 38 markets | max unserved-volume 9.4% (GPS_SILAGE_LEGACY) | max near-full months 0/1200 | Grass silage unserved 2.4% pressure 0.72..1.31 | imports 186736327 exports 3785710

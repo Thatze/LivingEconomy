@@ -53,6 +53,7 @@ function E.areaScale(side)
     return clamp((side/2048)^2,0.25,16)
 end
 function E.reference(s,name,kind)
+    if s.worldEnabled and (s.liveProfile or 0)>=5 and LEWorldMarket.isSilage(name) and s.liveRawRefs and s.liveRawRefs[name] then return s.liveRawRefs[name] end
     local dynamic=s.worldEnabled and s.multiCrops and s.multiCrops[name]
     if dynamic then return dynamic.ref end
     local base

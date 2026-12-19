@@ -7,7 +7,16 @@ local function keys(t)local a={};for k in pairs(t or {})do a[#a+1]=k end;table.s
 local function copy(t)local a={};for k,v in pairs(t or {}) do a[k]=v end;return a end
 function F.enable(s) s.businessStart=s.businessStart or s.month+((s.liveRestore or s.live) and 1 or 0);s.business=s.business or {};s.farmPlanning=s.farmPlanning or {} end
 function F.active(s)return s.businessStart~=nil and s.month>=s.businessStart end
-function F.capacity(s,r)local b=s.business and s.business[r.out];return F.active(s) and b and ((b.effective and s.month>=b.effective and b.nextFactor) or b.factor) or 1 end
+function F.baseCapacity(s,out)local b=s.business and s.business[out];return F.active(s) and b and ((b.effective and s.month>=b.effective and b.nextFactor) or b.factor) or 1 end
+-- One additional independent virtual site per supported output; no synthetic
+-- recipes or buildings. The new site shares the established regional input
+-- routes and must compete for actual stock, not get a guaranteed supply.
+F.foundationFactor=.20
+function F.foundedCapacity(s,out)
+    local b=s.business and s.business[out]
+    return F.active(s) and b and b.foundedAt and s.month>=b.foundedAt and F.foundationFactor or 0
+end
+function F.capacity(s,r)return F.baseCapacity(s,r.out)+F.foundedCapacity(s,r.out) end
 -- Imports are a limited, price-sensitive emergency buffer, never a free
 -- unlimited supply. Exports are real removals from surplus trade inventory.
 function F.trade(s,q,need)
@@ -27,14 +36,16 @@ function F.closeMonth(s,l)
     if not F.active(s) then return end
     local business=copy(s.business);local groups={}
     for _,r in ipairs(l.routes) do
-        local v=groups[r.out] or {capacity=0,made=0,cost=0,wanted=0,used=0};groups[r.out]=v
+        local v=groups[r.out] or {capacity=0,made=0,cost=0,wanted=0,used=0,supplySafe=true};groups[r.out]=v
         v.capacity=v.capacity+r.capacity;v.made=v.made+r.made
         local burden,weight=0,0
         for n,k in pairs(r.inputs)do local g=s.goods[n];local w=(r.unitCosts and r.unitCosts[n]) or k;weight=weight+w;burden=burden+w*clamp(g.factor*E.pressure(g),.55,1.65)end
+        for n in pairs(r.inputs)do local raw=l.rows[n];if not raw or (raw.unmet>math.max(1,raw.desired*.15) and raw.stock<raw.plan.safety*.25) then v.supplySafe=false end end
         v.cost=v.cost+r.made*(weight>0 and burden/weight or 1)*.62
         v.wanted=v.wanted+r.planned;v.used=v.used+r.made
     end
-    for out,g in pairs(groups) do
+    for _,out in ipairs(keys(groups)) do
+        local g=groups[out]
         local b=copy(business[out]);b.factor=b.factor or 1;b.capital=b.capital or 0;b.streak=b.streak or 0;b.cooldown=b.cooldown or 0
         if b.effective and s.month>=b.effective then b.factor=b.nextFactor;b.effective=nil;b.nextFactor=nil end
         local q=l.rows[out];local utilisation=g.capacity>0 and g.made/g.capacity or 0
@@ -53,6 +64,17 @@ function F.closeMonth(s,l)
             if dest and math.abs(dest-b.factor)>.001 then
                 b.nextFactor=dest;b.effective=s.month+7;b.cooldown=b.effective+12;b.streak=0
                 if dest>b.factor then b.capital=b.capital-.35 end
+            end
+        end
+        -- A new entrant has a distinct identity and a real commissioning
+        -- date. Require twelve consecutive viable, undersupplied months;
+        -- one founding per output and at most one announcement per region
+        -- per six months, so growth cannot compound without bound.
+        if not b.foundedAt then
+            local viable=g.supplySafe and healthy and shortage and utilisation>.58 and b.averageUtilisation>.58 and b.averageMargin>.035
+            b.foundationStreak=viable and math.min(12,(b.foundationStreak or 0)+1) or 0
+            if b.foundationStreak>=12 and (s.foundationCooldown or 0)<=s.month then
+                b.foundedAt=s.month+7;b.foundationStreak=0;s.foundationCooldown=s.month+6
             end
         end
         business[out]=b
@@ -154,18 +176,18 @@ function F.alerts(s,farm,quote,notify,news)
 end
 function F.write(x,s)
     if not s.businessStart then return end
-    local k='livingEconomy.business';setXMLInt(x,k..'#start',s.businessStart)
-    for i,n in ipairs(keys(s.business))do local p=k..'.company('..(i-1)..')';setXMLString(x,p..'#good',n);for _,f in ipairs({'factor','capital','margin','utilisation','averageMargin','averageUtilisation','streak','cooldown','effective','nextFactor'})do local v=s.business[n][f];if v~=nil then setXMLString(x,p..'#'..f,string.format('%.17g',v))end end end
+    local k='livingEconomy.business';setXMLInt(x,k..'#start',s.businessStart);if s.foundationCooldown then setXMLInt(x,k..'#foundationCooldown',s.foundationCooldown)end
+    for i,n in ipairs(keys(s.business))do local p=k..'.company('..(i-1)..')';setXMLString(x,p..'#good',n);for _,f in ipairs({'factor','capital','margin','utilisation','averageMargin','averageUtilisation','streak','cooldown','effective','nextFactor','foundedAt','foundationStreak'})do local v=s.business[n][f];if v~=nil then setXMLString(x,p..'#'..f,string.format('%.17g',v))end end end
     for i,n in ipairs(keys(s.cropSignals))do local p=k..'.signal('..(i-1)..')';setXMLString(x,p..'#good',n);setXMLString(x,p..'#value',string.format('%.17g',s.cropSignals[n]))end
     for i,n in ipairs(keys(s.farmFieldPlan))do local p=k..'.fieldPlan('..(i-1)..')';local v=s.farmFieldPlan[n];setXMLInt(x,p..'#farm',v.farm);setXMLString(x,p..'#id',v.id);setXMLString(x,p..'#good',v.good)end
     for i,n in ipairs(keys(s.farmPlanning))do local p=k..'.plan('..(i-1)..')';local v=s.farmPlanning[n];setXMLInt(x,p..'#farm',v.farm);setXMLString(x,p..'#good',v.good);for _,f in ipairs({'hectares','target','above','newsMonth'})do setXMLFloat(x,p..'#'..f,v[f] or 0)end end
 end
 function F.read(x,s)
     local k='livingEconomy.business';if not hasXMLProperty(x,k..'#start')then return end
-    s.businessStart=getXMLInt(x,k..'#start');assert(E.valid(s.businessStart) and s.businessStart>=0 and s.businessStart<=s.month+1);s.business={};s.farmPlanning={};s.cropSignals={};s.farmFieldPlan={}
+    s.businessStart=getXMLInt(x,k..'#start');assert(E.valid(s.businessStart) and s.businessStart>=0 and s.businessStart<=s.month+1);s.business={};s.farmPlanning={};s.cropSignals={};s.farmFieldPlan={};s.foundationCooldown=hasXMLProperty(x,k..'#foundationCooldown') and getXMLInt(x,k..'#foundationCooldown') or nil;assert(not s.foundationCooldown or (E.valid(s.foundationCooldown) and s.foundationCooldown>=0 and s.foundationCooldown<=s.month+6))
     for i=0,4095 do local p=k..'.company('..i..')';if not hasXMLProperty(x,p..'#good')then break end;local n=getXMLString(x,p..'#good');local b={}
-        for _,f in ipairs({'factor','capital','margin','utilisation','averageMargin','averageUtilisation','streak','cooldown','effective','nextFactor'})do local v=getXMLString(x,p..'#'..f);if v then b[f]=tonumber(v);assert(E.valid(b[f]))end end
-        assert(b.factor and b.factor>=.75 and b.factor<=1.45 and (not b.effective or b.nextFactor and b.nextFactor>=.75 and b.nextFactor<=1.45));s.business[n]=b
+        for _,f in ipairs({'factor','capital','margin','utilisation','averageMargin','averageUtilisation','streak','cooldown','effective','nextFactor','foundedAt','foundationStreak'})do local v=getXMLString(x,p..'#'..f);if v then b[f]=tonumber(v);assert(E.valid(b[f]))end end
+        assert(b.factor and b.factor>=.75 and b.factor<=1.45 and (not b.effective or b.nextFactor and b.nextFactor>=.75 and b.nextFactor<=1.45));assert(not b.foundedAt or (b.foundedAt>=0 and b.foundedAt<=s.month+7 and b.foundedAt%1==0));assert(not b.foundationStreak or (b.foundationStreak>=0 and b.foundationStreak<=12 and b.foundationStreak%1==0));s.business[n]=b
     end
     for i=0,4095 do local p=k..'.signal('..i..')';if not hasXMLProperty(x,p..'#good')then break end;local n=getXMLString(x,p..'#good');local v=tonumber(getXMLString(x,p..'#value'));assert(E.valid(v) and v>=.55 and v<=1.65);s.cropSignals[n]=v end
     for i=0,4095 do local p=k..'.fieldPlan('..i..')';if not hasXMLProperty(x,p..'#id')then break end;local id=getXMLString(x,p..'#id');local good=getXMLString(x,p..'#good');local farm=getXMLInt(x,p..'#farm');assert(E.valid(farm) and farm>0 and type(id)=='string' and id~='' and type(good)=='string' and good~='');local key=assignmentKey(farm,id);assert(not s.farmFieldPlan[key]);s.farmFieldPlan[key]={farm=farm,id=id,good=good}end

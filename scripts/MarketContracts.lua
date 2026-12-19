@@ -16,7 +16,7 @@ local forage={GRASS_WINDROW=true,DRYGRASS_WINDROW=true,SILAGE=true,STRAW=true}
 local horticulture={STRAWBERRY=true,TOMATO=true,LETTUCE=true,NAPACABBAGE=true,SPRING_ONION=true,CHILLI=true,GARLIC=true}
 local function crop(n,s) local w=LEWorldMarket;return w and ((s and w.multiCrop(s,n)) or w.crops[n] or w.extraCrops[n]) end
 function C.category(s,n)
-    if animal[n] or forage[n] or (s.multiCrops and s.multiCrops[n] and n:find('_WINDROW',1,true)) then return 'animal' end
+    if animal[n] or forage[n] or ((s.liveProfile or 0)>=5 and LEWorldMarket.isSilage(n)) or (s.multiCrops and s.multiCrops[n] and n:find('_WINDROW',1,true)) then return 'animal' end
     if crop(n,s) or horticulture[n] then return 'crop' end
     if s.industryRecipes and s.industryRecipes[n] then
         for _,recipes in pairs(s.industryRecipes) do for _,r in ipairs(recipes) do for _,v in ipairs(r.inputs or {}) do if v.name==n then return 'intermediate' end end end end
@@ -34,7 +34,7 @@ end
 function C.seasonal(s,n,context)
     -- Hay/silage, animal products and manufacturing outputs can be made from
     -- stored inputs at any time. Raw grass, windrow crops and straw are seasonal.
-    if animal[n] or n=='SILAGE' or n=='DRYGRASS_WINDROW' then return false end
+    if animal[n] or n=='SILAGE' or n=='DRYGRASS_WINDROW' or ((s.liveProfile or 0)>=5 and LEWorldMarket.isSilage(n)) then return false end
     local h=calendar(n,s,context);if h then for _,v in pairs(h) do if v>0 then return true end end end
     return false
 end
@@ -473,6 +473,8 @@ local livestockNames={'Viehbetrieb Gruenau','Tierhof Eichenfeld','Viehhaltung So
 local industryNames={FLOUR='Muehle',BREAD='Baeckerei',CHEESE='Molkerei',MOZZARELLA='Molkerei',BUTTER='Molkerei',MILK='Viehbetrieb',SUGAR='Zuckerfabrik',CAKE='Grossbaeckerei',CANOLA_OIL='Oelmuehle',SUNFLOWER_OIL='Oelmuehle',CEREAL='Lebensmittelbetrieb'}
 local locations={'Sonnenfeld','Eichenhof','Nordtal','Wiesental'}
 function C.companyName(s,out) return (industryNames[out] or ('Produktion '..out))..' '..locations[1+math.floor(hash(s,'plant:'..out)*#locations)] end
+-- Stable unique new buyer, with the fill type localized only for display.
+function C.foundedName(s,out) return 'Neubetrieb '..out..' '..locations[1+math.floor(hash(s,'new-plant:'..out)*#locations)] end
 local function buyer(s,n,route,good)
     if route=='industry' then
         local types={}
@@ -742,7 +744,7 @@ function B.update(s,stations,ids,farm,projection,context)
             for _,out in ipairs(sortedKeys(s.business or {}))do local company=s.business[out]
                 if company.effective and company.nextFactor and company.nextFactor>company.factor and company.effective>s.month and company.effective<=s.month+6 then
                     local additional=0
-                    for _,r in ipairs(s.live.routes or {})do if r.out==out and r.inputs[n] then additional=additional+r.capacity*r.inputs[n]*(company.nextFactor/company.factor-1)*.7 end end
+                    for _,r in ipairs(s.live.routes or {})do if r.out==out and r.inputs[n] then additional=additional+r.capacity*r.inputs[n]*(company.nextFactor-company.factor)/LEFarmEconomy.capacity(s,r)*.7 end end
                     local first=company.effective;local last=first+2;local free=total(slots,first,last)
                     local qty=round(math.min(additional*1.5,free,80000))
                     if qty>=100 then
@@ -755,6 +757,30 @@ function B.update(s,stations,ids,farm,projection,context)
                     end
                 end
             end
+            -- Commissioning and continuing supply orders for the new site.
+            -- Allocate from the same existing procurement slots as every
+            -- other buyer; no additional unbacked stock or demand is booked.
+            if LEFarmEconomy then for _,out in ipairs(sortedKeys(s.business or {}))do
+                local company=s.business[out]
+                local born=company.foundedAt
+                if born and born<=s.month+6 then
+                    local first=math.max(s.month,born);local last=first+1
+                    local name=C.foundedName(s,out);local initial=born>s.month
+                    local already=false
+                    if initial then
+                        for _,o in ipairs(b.orders)do if o.good==n and o.buyer==name and o.calendarSource=='foundation' and o.startMonth==first then already=true end end
+                        for _,o in ipairs(C.init(s))do if o.good==n and o.buyer==name and o.calendarSource=='foundation' and o.startMonth==first then already=true end end
+                    end
+                    local input=0
+                    for _,r in ipairs(s.live.routes or {})do if r.out==out and r.inputs[n] then input=input+r.capacity/LEFarmEconomy.capacity(s,r)*LEFarmEconomy.foundationFactor*r.inputs[n]*.7 end end
+                    local free=total(slots,first,last)
+                    local qty=round(math.min(input*(initial and .50 or .30),free,25000))
+                    if not already and qty>=100 then
+                        local o=addOrder(s,b,n,station(n,'foundation:'..out),farm,'procurement','industry',first,last,qty,math.min(first,s.month+1),'small','foundation')
+                        if o then o.buyer=name;o.receiver='industry';o.receiverOut=out;setQuote(s,o,o.market,1);reserveOrder(slots,o,s.month) end
+                    end
+                end
+            end end
             -- Orders from normal procurement are useful outside harvest, but
             -- cannot be endlessly obtained by selling or reloading.
             publish('procurement','trade',s.month,s.month+1,desired*.10,80000,1,'medium','continuous')

@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.5.8.3 — Train deliveries, new businesses and responsive forecasts
+
+- Integrated the native train export confirmation path (including Zielonka → Erlengrat) into automatic contract matching. Validate the rented train, delivery farm, actual station and loaded fill types; only confirmed station receipts count.
+- Reuse the same native mission protection, fixed-price settlement, surplus payout, direct-delivery accounting and hook cleanup as road deliveries; ordinary train exports remain normal sales.
+- Added economically conditional virtual business foundations: twelve viable months, six-month commissioning lead time, one additional site per physical production sector, bounded regional announcement cadence and +20% nominal sector capacity. Separate stable buyer identities, shared procurement budgets, announcements, company list and saved commissioning dates. No new physical buildings or recipes.
+- Continue 6/12/24-month forecast ensembles from identical completed scenario checkpoints instead of replaying the earlier months. Ignore purely UI and contract bookkeeping in the forecast cache key.
+- Calculate requested in-game forecasts in small resumable work units, including while the menu is open; reject outdated results and preserve the original scenario count and model band. Month-opening contract/news calculation remains synchronous.
+- Retain 0.5.8.2 full eligible commodity quantity coverage, multifruit and common silage pools. Extend automated train transaction, foundation, async forecast, bilingual UI and long-run conservation tests.
+
+## v0.5.8.2 — Full quantity coverage for tradeable mod commodities
+
+- Added litre-based regional inventories, consumption, procurement, price pressure and player sales for all discovered eligible goods while the live economy is enabled.
+- Native harvest data and physically supported recipes take precedence; unlinked markets use an explicitly labelled, bounded regional throughput estimate. Cyclic, incomplete or multi-output recipes are not simulated as exact physical production.
+- All detected silage variants share one forage-equivalent supply and demand budget. Supports maps without canonical SILAGE; virtual milk production can use alternative silage fill types. No changes to native feed or factory recipes.
+- Preserved open profile-4 monthly checkpoints; new model takes effect at the next monthly boundary. New markets discovered during an open month enter the next monthly plan.
+- Added per-commodity simulation mode, monthly reference, stock and target to the exported diagnostics; classify silage variants as feed/flexible contracts.
+- Fixed import accounting in the in-game diagnostic conservation check. Added full catalog, recipe precedence, migration and 100-year regional tests.
+
 ## v0.5.8.1 — My Farm filters and field assignment
 
 - Added inventory search, actual-stock default, status filters and descending quantity sorts.

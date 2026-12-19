@@ -1,0 +1,5 @@
+6M initial CPU seconds 3.239, markets 113
+6 -> 12M additional CPU seconds 3.006
+12 -> 24M async CPU seconds 6.087; prep 0.033; 486 steps, mean 12.525 ms, max 71.247 ms
+cached 24M CPU seconds 0.0606
+cold 24M CPU seconds 12.032

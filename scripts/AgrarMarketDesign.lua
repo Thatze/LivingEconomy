@@ -476,7 +476,7 @@ local function shell(u,s)
         else keycapText(xx,861,kw,24,v[1]) end
         txt(xx+kw+8,866,v[3],13,'muted');xx=xx+kw+width(v[3],13,false)+33
     end
-    txt(1463,867,'Living Economy 0.5.8.1',12,'muted',false,450,'right')
+    txt(1463,867,'Living Economy 0.5.8.3',12,'muted',false,450,'right')
     box(1481,861,36,24,'button','buttonBorder',4);txt(1499,866,'Esc',12,'white',true,36,'center');txt(1524,866,T('Zurück','Back'),12,'muted',false,70)
 end
 local function spark(g,x,y,w,h)
@@ -606,7 +606,7 @@ local function chart(x,y,w,h,graph,s,area)
 end
 local function changeText(ch)return E.valid(ch) and pct(ch)..' · '..T('zum Vormonat','vs. previous month') or T('Keine Vormonatsstichprobe')end
 local function detailHeader(u,s,name,tab)
-    goodIcon(name,371,231,36);txt(417,231,D.title(name),25,'white',true,650);txt(417,261,category(s,name)..' · '..T('Regionaler Markt','Regional market'),13,'muted',false,670)
+    goodIcon(name,371,231,36);txt(417,231,D.title(name),25,'white',true,650);txt(417,261,category(s,name)..' · '..(L.mode(s,name)=='estimated' and T('Geschätzte Mengenbilanz','Estimated volume balance') or L.mode(s,name)=='forage' and T('Gemeinsamer Futtermarkt','Shared forage market') or L.mode(s,name)=='migration' and T('Literbilanz ab nächstem Monat','Volume balance next month') or T('Regionaler Markt','Regional market')),13,'muted',false,670)
     segment(u,1124,232,{{'market',T('Marktlage'),function()u.planning=false;u.flowDetail=false end},{'balance',T('Warenbilanz','Balance'),function()u.planning=false;u.flowDetail=true;if u.flowLive==nil then u.flowLive=true end end},{'planning',T('Planung'),function()u.planning=true;u.flowDetail=false end}},tab,436)
 end
 local function horizonControl(u,x,y,w)
@@ -698,7 +698,7 @@ local function markets(u,s)
     metrics(370,286,1190,{{T('Marktpreis')..' · '..Locale.priceUnit(),money(p),changeText(ch),'white',change(ch)},{T('Ausblick','Outlook')..' · +'..h..' '..T('Monate','months'),money(last and last.price),pct(delta)..' · '..T('Modellmedian','Model median'),change(delta)},{E.valid(st) and T('Regionaler Handelsbestand','Regional trade stock') or T('Lagerindex'),E.valid(st) and litres(st) or s.balanceEnabled and pct0(g.stock) or '–',E.valid(st) and pct0(ratio(st,target))..' · '..T('Zielbestand','target') or T('Index · keine Literbilanz','Index · no litre balance'),col}})
     panel(370,397,1190,276);title(387,411,T('Preisverlauf und Prognose','Price history and forecast'),630);local ranges={};for _,r in ipairs({3,12,36})do ranges[#ranges+1]={r,r..' M',function()u.range=r;if u.manager.chartRange then u.manager:chartRange(r)end end}end;segment(u,1042,406,ranges,u.range,218);horizonControl(u,1270,406,273)
     plotLine(389,458,410,458,'green',2.2);txt(418,451,T('Historie & heute','History & today'),12,'muted',false,128);dashedPath({{552,458},{573,458}},9,6,'chartForecast',1.9);txt(581,451,T('Prognose','Forecast'),12,'muted',false,80);box(675,452,16,11,'band','bandEdge',2);txt(699,451,T('Modellband','Model band'),12,'muted',false,130)
-    btn(u,1323,444,220,27,(u.showForecast and T('Prognose an') or T('Prognose aus'))..' · '..Locale.priceUnit(),function()u.showForecast=not u.showForecast end,'link')
+    btn(u,1323,444,220,27,(u.showForecast and (W.forecastPending(s) and not f and T('Berechnung läuft','Calculating') or T('Prognose an')) or T('Prognose aus'))..' · '..Locale.priceUnit(),function()u.showForecast=not u.showForecast end,'link')
     chart(387,475,1156,181,Chart.layout(g.history or {},s.month,f,p,u.range,true),s)
     panel(370,687,589,139);panel(971,687,589,139);title(387,703,T('Versorgung','Supply'),370);tag(780,700,status,col,161)
     txt(387,737,T('Zielbestand','Target stock')..' '..litres(target),13,'muted',false,440);txt(941,737,pct0(ratio(st,target)),14,'white',true,95,'right');bar(387,760,555,ratio(st,target),col);txt(387,786,T('Sicherheitsreserve')..' '..litres(safety),12,'muted',false,314);txt(941,786,n(ratio(st,desired),1,T(' Monate'))..' · '..T('Vorratsreichweite'),12,'muted',false,215,'right')
@@ -905,7 +905,7 @@ local function settings(u,s)
         end
     end
     panel(40,694,1520,76);title(58,709,T('Support und Diagnose','Support and diagnostics'));txt(58,738,u.exportResult or T('Diagnosebericht lokal exportieren, ohne das Spiel zu verlassen.'),13,'muted',false,1220);btn(u,1313,713,229,38,T('Testbericht exportieren'),function()u.exportResult=u.manager:batchTest('report')end,'primary')
-    box(40,785,1520,41,'tagAmber','buttonBorder',7);txt(55,798,T('Öffentliche Alpha · Kein freigegebener Multiplayer-Betrieb. Spielstand vor einem Update sichern.','Public alpha · Multiplayer not supported. Back up your savegame before updating.'),13,'amber',false,1250);txt(1540,798,'0.5.8.1',13,'amber',false,200,'right')
+    box(40,785,1520,41,'tagAmber','buttonBorder',7);txt(55,798,T('Öffentliche Alpha · Kein freigegebener Multiplayer-Betrieb. Spielstand vor einem Update sichern.','Public alpha · Multiplayer not supported. Back up your savegame before updating.'),13,'amber',false,1250);txt(1540,798,'0.5.8.3',13,'amber',false,200,'right')
 end
 local function farmView(u,s)
     local F=LEFarmEconomy;local m=u.manager
@@ -970,7 +970,9 @@ local function farmView(u,s)
         for _,c in ipairs(C.init(s))do if c.farm==farm and (c.status=='active' or c.status=='completed' or c.status=='expired')then list[#list+1]=c end end
         table.sort(list,function(a,b)if a.deadline==b.deadline then return a.id<b.id end;return a.deadline<b.deadline end)
     elseif mode=='companies' then
-        local seen={};for out,b in pairs(s.business or {})do local name=C.companyName(s,out);seen[name]=true;list[#list+1]={name=name,out=out,b=b,rel=C.relation(s,farm,name)}end
+        local seen={};for out,b in pairs(s.business or {})do local name=C.companyName(s,out);seen[name]=true;list[#list+1]={name=name,out=out,b=b,rel=C.relation(s,farm,name)}
+            if b.foundedAt then local newName=C.foundedName(s,out);seen[newName]=true;list[#list+1]={name=newName,out=out,b=b,foundation=true,rel=C.relation(s,farm,newName)} end
+        end
         for key,r in pairs(s.contractRelations or {})do local pre=tostring(farm)..':';if key:sub(1,#pre)==pre then local name=key:sub(#pre+1);if not seen[name]then list[#list+1]={name=name,rel=r}end end end
         table.sort(list,function(a,b)return a.name<b.name end)
     elseif ownFields then
@@ -998,7 +1000,7 @@ local function farmView(u,s)
             local cache=u.farmProfitCache
             if not cache or cache.key~=key then
                 local requests={};for _,r in ipairs(list)do local v=quote(u,r.good);if v then requests[r.good]={price=v,months=harvest(r) or 6}end end
-                cache={key=key,prices=W.harvestPrices(s,requests)};u.farmProfitCache=cache
+                cache={key=key,prices=W.harvestPrices(s,requests,m.asyncForecast)};u.farmProfitCache=cache
             end
             local out={};for _,r in ipairs(list)do r.future=cache.prices[r.good];r.gross,r.cost,r.margin=F.economics(r.good,r.yield,r.future);r.cost=r.cost or F.cost(r.good,r.yield)
                 if (filter~='profitable' or r.margin and r.margin>0) and (filter~='priced' or r.future~=nil)then out[#out+1]=r end end;list=out
@@ -1036,8 +1038,14 @@ local function farmView(u,s)
         elseif mode=='companies' then
             cell(58,y+4,Locale.buyer(r.name,D.title),445);if r.out then txt(58,y+25,D.title(r.out),12,'muted',false,435)end
             cell(525,y+12,D.num(r.rel.score)..' · +'..D.num(C.loyalty(s,farm,r.name),1)..' %',275,'green')
-            local b=r.b;cell(825,y+12,b and (pct0(F.capacity(s,{out=r.out}))..' / '..pct0(b.utilisation)) or '–',330)
-            cell(1190,y+12,b and b.effective and b.effective>s.month and (pct0(b.nextFactor)..' · '..D.date(b.effective)) or T('Kein Ausbau geplant','No expansion planned'),350,b and b.effective and 'green' or 'muted')
+            local b=r.b
+            if r.foundation then
+                cell(825,y+12,pct0(F.foundedCapacity(s,r.out))..' / '..T('Gemeinsame Bilanz','Shared balance'),330)
+                cell(1190,y+12,(b.foundedAt>s.month and T('Eröffnung: ','Opening: ') or T('Gegründet: ','Founded: '))..D.date(b.foundedAt),350,'green')
+            else
+                cell(825,y+12,b and (pct0(F.baseCapacity(s,r.out))..' / '..pct0(b.utilisation)) or '–',330)
+                cell(1190,y+12,b and b.effective and b.effective>s.month and (pct0(b.nextFactor)..' · '..D.date(b.effective)) or T('Kein Ausbau geplant','No expansion planned'),350,b and b.effective and 'green' or 'muted')
+            end
         elseif ownFields then
             cell(58,y+12,T('Feld ','Field ')..r.id,220);cell(290,y+12,n(r.ha,2,' ha'),210);cell(520,y+12,r.good and D.title(r.good) or '–',345);cell(880,y+12,r.assigned and D.title(r.assigned) or '–',305,r.assigned and 'green' or 'muted');cell(1200,y+12,litres(r.potential),330)
         else
@@ -1074,8 +1082,8 @@ local function farmView(u,s)
         end
         ln(58,y+line-1,1542,y+line-1,'border')
     end
-    if #list==0 then txt(58,start+16,filtered and T('Keine Treffer · Suche oder Filter ändern.','No matches · change the search or filter.') or T('Keine Daten verfügbar','No data available'),15,'muted',false,900) end
-    local note=mode=='profit' and ((not s.forecastEnabled and T('Aktueller Marktpreis; direkte Standardkosten, ohne Pacht, Maschinen, Lohn oder Nebenprodukte.','Current market price; standard direct costs, excludes rent, machinery, labor and by-products.')) or T('Schätzung zum nächsten Erntefenster (sonst +6 M); direkte Standardkosten, ohne Pacht, Maschinen, Lohn oder Nebenprodukte.','Estimate for next harvest (otherwise +6m); standard direct costs, excludes rent, machinery, labor and by-products.')) or mode=='stock' and T('Erkannte Lager; lose Ballen, Fahrzeuge und unbekannte Lager sind nicht vollständig enthalten. Reservierung ist eine Planungsgröße.','Detected storage; loose bales, vehicles and unknown storage may be missing. Reservations are planning estimates.') or mode=='companies' and T('Virtuelle Firmen; neue Angebote enthalten bis zu 8 % Treuebonus. Kapazitätsänderungen werden angekündigt.','Virtual companies; new offers include up to 8% loyalty bonus. Capacity changes are announced.') or mode=='fields' and T('Nur Planung: je Feld eine Frucht. Auswahl entfernt oder ersetzt die Zuordnung; erste Zuweisung ersetzt eine manuelle Altfläche.','Planning only: one crop per field. Selecting removes or replaces the assignment; first assignment replaces legacy manual acreage.') or mode=='calendar' and T('Monatsraten werden bei vollständiger Rate gebucht; letzte Rate bei Abschluss.','Completed monthly installments are paid; final installment at settlement.') or T('Zielpreis- und Liefererinnerungen erfolgen im Spiel.','Target-price and delivery reminders appear in game.')
+    if #list==0 then txt(58,start+16,mode=='profit' and W.forecastPending(s) and T('Prognose wird berechnet …','Calculating forecast …') or filtered and T('Keine Treffer · Suche oder Filter ändern.','No matches · change the search or filter.') or T('Keine Daten verfügbar','No data available'),15,'muted',false,900) end
+    local note=mode=='profit' and W.forecastPending(s) and T('Prognose wird berechnet · übrige Menüs bleiben bedienbar.','Calculating forecast · other menus remain responsive.') or mode=='profit' and ((not s.forecastEnabled and T('Aktueller Marktpreis; direkte Standardkosten, ohne Pacht, Maschinen, Lohn oder Nebenprodukte.','Current market price; standard direct costs, excludes rent, machinery, labor and by-products.')) or T('Schätzung zum nächsten Erntefenster (sonst +6 M); direkte Standardkosten, ohne Pacht, Maschinen, Lohn oder Nebenprodukte.','Estimate for next harvest (otherwise +6m); standard direct costs, excludes rent, machinery, labor and by-products.')) or mode=='stock' and T('Erkannte Lager; lose Ballen, Fahrzeuge und unbekannte Lager sind nicht vollständig enthalten. Reservierung ist eine Planungsgröße.','Detected storage; loose bales, vehicles and unknown storage may be missing. Reservations are planning estimates.') or mode=='companies' and T('Virtuelle Firmen; neue Angebote enthalten bis zu 8 % Treuebonus. Ausbauten und Neugründungen mit Vorlauf.','Virtual companies; new offers include up to 8% loyalty bonus. Expansions and new businesses have lead times.') or mode=='fields' and T('Nur Planung: je Feld eine Frucht. Auswahl entfernt oder ersetzt die Zuordnung; erste Zuweisung ersetzt eine manuelle Altfläche.','Planning only: one crop per field. Selecting removes or replaces the assignment; first assignment replaces legacy manual acreage.') or mode=='calendar' and T('Monatsraten werden bei vollständiger Rate gebucht; letzte Rate bei Abschluss.','Completed monthly installments are paid; final installment at settlement.') or T('Zielpreis- und Liefererinnerungen erfolgen im Spiel.','Target-price and delivery reminders appear in game.')
     txt(58,757,note,12,'muted',false,1470);pageNav(u,58,787,1484,off,#list,per,function(v)u.farmOffset=v end)
 end
 

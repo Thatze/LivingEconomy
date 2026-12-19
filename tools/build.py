@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[1]
 desc=ET.parse(ROOT/"modDesc.xml").getroot()
 assert desc.attrib["descVersion"]=="116"
 version=desc.findtext("version")
-assert version=="0.5.8.1"
+assert version=="0.5.8.3"
 assert f"local VERSION='{version}'" in (ROOT/"scripts/MarketIntegration.lua").read_text()
 files=["modDesc.xml","icon.dds","LICENSE","README.md","README.de.md","CHANGELOG.md"]
 files += [n.attrib["filename"] for n in desc.findall("./extraSourceFiles/sourceFile")]

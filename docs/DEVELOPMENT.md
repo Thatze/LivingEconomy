@@ -1,4 +1,4 @@
-# Development – 0.5.8.1
+# Development – 0.5.8.3
 
 This GPL-3.0-only source package extends 0.5.6.4, previously reconstructed from the complete
 Lua runtime and assets of the compatible 0.5.6.3 game release. The previous
@@ -32,7 +32,7 @@ https://gdn.giants-software.com/documentation_scripting_fs25.php?category=43&cla
 
 ## Manual acceptance
 
-On backed-up saves in FS25 1.25.1.0 and 1.26.0.0, check that 0.5.7.7 loads; change
+On backed-up saves in FS25 1.25.1.0 and 1.26.0.0, check that 0.5.8.3 loads; change
 the currency in the game settings to USD, GBP and EUR and reopen the Agricultural
 Market. Compare the same good's price with the native prices menu; inspect
 forecasts, graph ticks, news, realized sales, offered and accepted contracts,
@@ -119,3 +119,11 @@ and verify future orders from an expanding company. Try English and German game 
 ## My Farm navigation (0.5.8.1)
 
 Field assignments are stored as optional `livingEconomy.business.fieldPlan(i)` records with farm, stable ID and crop. The computed acreage uses only unambiguous currently owned field IDs from the survey; assignment changes never mutate native objects. Older manual acreage is replaced only upon assigning that crop or explicitly clearing it. The batch harvest-price lookup uses the existing ensemble and current-quote adjustment; no changed market dynamics. Tests exercise search/filter/sort, modal popup paging and exclusive allocation.
+
+## 0.5.8.2 – Profile 5 quantity coverage
+
+Current price-table catalog is frozen when the live month opens; the saved rows identify the profile-5 replay catalog. Existing profile 1–4 checkpoints retain their calculation paths until the next closing. Known crop references and native single-output acyclic recipes have precedence. Niche roots use a shared wheat-throughput fallback budget; supported recipes consume real input quantities. Unresolved outputs receive estimated standalone market balance only. Silage variants use a single grass-equivalent pool with shared feed-route capacity. Native multi-output/cyclic/incomplete recipes do not become exact production chains. New market source metadata is recomputed from the save/map when opening the model. The same-map/recipe compatibility requirement for replay remains. See tests/market_coverage.lua and docs/TEST_REPORT_0.5.8.2.md.
+
+## Train export and forecast checks (0.5.8.3)
+
+`tests/train_contracts.lua` invokes the real integration against a mocked native train, station, money API and mission manager. The train calls the station as documented for `PlaceableTrainSystem:sellGoods` (GIANTS LUADOC FS25 script 1.20): https://gdn.giants-software.com/documentation_scripting_fs25.php?category=78&class=765&version=engine . Actual game versions/maps need manual acceptance. No native game files are included. `tests/foundations_forecast.lua` covers commissioning, persistence, real procurement budgets, forecast continuation, invalidation and async parity. Run `texlua tests/forecast_performance.lua` for a 113-market synthetic CPU benchmark. `texlua tests/market_coverage.lua long` runs three 100-year model regressions.

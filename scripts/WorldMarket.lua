@@ -29,7 +29,27 @@ W.crops={WHEAT={share=.24,yield=9000,harvest={[4]=.35,[5]=.65}},BARLEY={share=.1
 W.extraCrops={SORGHUM={harvest={[6]=.55,[7]=.45},sow={1,2}},SUNFLOWER={harvest={[6]=.5,[7]=.5},sow={0,1}},SOYBEAN={harvest={[7]=.65,[8]=.35},sow={1,2}},RICE={harvest={[6]=.55,[7]=.45},sow={1,2}},RICELONGGRAIN={harvest={[6]=.65,[7]=.35},sow={1}},SUGARBEET={harvest={[7]=.5,[8]=.5},sow={0,1}},POTATO={harvest={[5]=.5,[6]=.5},sow={0,1}},SUGARCANE={harvest={[7]=.5,[8]=.5},sow={0,1,2,3,4,5,6,7,8,9,10,11}},GRAPE={harvest={[6]=1},perennial=true},OLIVE={harvest={[7]=1},perennial=true},COTTON={harvest={[7]=.5,[8]=.5},sow={11,0}},STRAW={harvest={[3]=.15,[4]=.45,[5]=.40}},GRASS_WINDROW={harvest={[1]=.15,[2]=.18,[3]=.18,[4]=.18,[5]=.17,[6]=.14},perennial=true},DRYGRASS_WINDROW={harvest={[1]=.15,[2]=.18,[3]=.18,[4]=.18,[5]=.17,[6]=.14},perennial=true},CARROT={harvest={[5]=.3,[6]=.4,[7]=.3},sow={1,2,3,4}},PARSNIP={harvest={[5]=.3,[6]=.4,[7]=.3},sow={1,2,3,4}},BEETROOT={harvest={[5]=.3,[6]=.4,[7]=.3},sow={1,2,3,4}},PEA={harvest={[3]=.5,[4]=.5},sow={0,1}},GREENBEAN={harvest={[4]=.5,[5]=.5},sow={1,2}},ONION={harvest={[5]=.5,[6]=.5},sow={0,1}},SPINACH={harvest={[2]=.5,[3]=.5},sow={0,1}}}
 -- Dynamic physical primary crop definitions are frozen for the active month.
 function W.multiCrop(s,n) return s and s.multiCrops and s.multiCrops[n] end
+-- Native fill-type identifiers are kept distinct. Recognize SILAGE variants
+-- regardless of prefix/underscores; no name matching on translated UI labels.
+function W.isSilage(n)
+    if type(n)~='string' then return false end
+    local id=n:upper()
+    return id:find('SILAGE',1,true)~=nil and not id:find('ADDITIVE',1,true) and not id:find('INOCULANT',1,true)
+end
+function W.silageWeights(s)
+    local a,total={},0
+    for n in pairs(s.goods) do if W.isSilage(n) and (not s.activeNames or s.activeNames[n]) then
+        local id=n:upper();local old=id:find('LEGACY',1,true) or id:find('OLD',1,true) or id:find('ALT',1,true)
+        local w=old and 1 or n=='SILAGE' and 30 or 10
+        a[n]=w;total=total+w
+    end end
+    return a,total
+end
+function W.cropForage(s,n)
+    return (s.liveProfile or 0)>=5 and W.isSilage(n) and s.liveRawRefs and s.liveRawRefs[n]~=nil
+end
 function W.cropFor(s,n)
+    if W.cropForage(s,n) then local q=W.multiCrop(s,n);return W.multiCrop(s,'GRASS_WINDROW') or (q and q.ha==0 and q) or W.extraCrops.GRASS_WINDROW end
     local dynamic=W.multiCrop(s,n);if dynamic and next(dynamic.harvest) then return dynamic end
     if (s.liveProfile or 0)>=4 and n=='SILAGE' and s.liveRawRefs and s.liveRawRefs.GRASS_WINDROW and s.liveRawRefs.DRYGRASS_WINDROW then return W.extraCrops.GRASS_WINDROW end
     return W.crops[n] or ((s.liveProfile or 0)>=3 and s.liveRawRefs and s.liveRawRefs[n] and W.extraCrops[n] or nil) end
@@ -44,7 +64,7 @@ function W.buildMultifruit(s,survey)
     local function active(n) return s.goods[n] and (not s.activeNames or s.activeNames[n]) end
     local function add(n,y,native)
         if not active(n) or not E.valid(y) or y<100 or y>1000000 or defs[n] then return end
-        if n=='STRAW' or n=='GRASS_WINDROW' or n=='DRYGRASS_WINDROW' or n=='SILAGE' then return end
+        if n=='STRAW' or n=='GRASS_WINDROW' or n=='DRYGRASS_WINDROW' or n=='SILAGE' or ((s.liveProfile or 0)>=5 and W.isSilage(n)) then return end
         local alias=aliases[n] or n;local base=W.crops[alias] or W.extraCrops[alias]
         if n:find('_WINDROW',1,true) then y=y*3 end -- nominal three cuts, not an actual crop count
         local sow=survey.sow and survey.sow[n] or (base and (base.sow or baseSow[alias])) or {}
@@ -79,11 +99,26 @@ function W.buildMultifruit(s,survey)
     if active('STRAW') and straw>0 then for k,v in pairs(strawMonths) do strawMonths[k]=v/straw end;defs.STRAW={ref=straw/12,ha=0,yield=0,harvest=strawMonths,sow={},source='shared-straw-model'} end
     -- Standard grass/hay/silage compete for one separate 20% grass-equivalent pool.
     -- Yield is a nominal annual proxy (native per-cut yield x 3 cuts), not a census.
+    if (s.liveProfile or 0)>=5 then
+        local variants,weight=W.silageWeights(s)
+        if weight>0 then
+            local grass=field*.2*((survey.yields or {}).GRASS_WINDROW or 12000)*3
+            local grassCalendar=uniform(survey.harvest and survey.harvest.GRASS_WINDROW);local grassSource='shared-grass-native-calendar'
+            if not next(grassCalendar) then grassCalendar=W.extraCrops.GRASS_WINDROW.harvest;grassSource='shared-grass-model' end
+            local function put(n,ref)
+                if active(n) then defs[n]={ref=ref,ha=0,yield=0,harvest=monthsCopy(grassCalendar),sow={},source=grassSource} end
+            end
+            put('GRASS_WINDROW',grass*.25/12)
+            put('DRYGRASS_WINDROW',grass*.35/1.10/12)
+            for n,w in pairs(variants) do put(n,grass*.40/1.05/12*w/weight) end
+        end
+    else
     if active('GRASS_WINDROW') and active('DRYGRASS_WINDROW') and active('SILAGE') then
         local grass=field*.2*((survey.yields or {}).GRASS_WINDROW or 12000)*3
         local grassCalendar=uniform(survey.harvest and survey.harvest.GRASS_WINDROW);local grassSource='shared-grass-native-calendar'
         if not next(grassCalendar) then grassCalendar=W.extraCrops.GRASS_WINDROW.harvest;grassSource='shared-grass-model' end
         for _,v in ipairs({{'GRASS_WINDROW',.25,1},{'DRYGRASS_WINDROW',.35,1.10},{'SILAGE',.40,1.05}}) do defs[v[1]]={ref=grass*v[2]/v[3]/12,ha=0,yield=0,harvest=monthsCopy(grassCalendar),sow={},source=grassSource} end
+    end
     end
     return defs,areaSource,pool
 end
@@ -141,7 +176,7 @@ end
 function W.plan(s,closed)
     if not (s.enabled and s.worldEnabled and s.virtualEnabled and s.balanceEnabled) then return end
     local year=math.floor(closed/12); if s.plantYear==year then return end
-    local names={}; for n,c in pairs(s.multiCrops or W.crops) do if (not s.multiCrops or c.ha>0) and s.goods[n] and (not s.activeNames or s.activeNames[n]) then names[#names+1]=n end end; table.sort(names)
+    local names={}; for n,c in pairs(s.multiCrops or W.crops) do if (not s.multiCrops or c.ha>0) and not ((s.liveProfile or 0)>=5 and W.isSilage(n)) and s.goods[n] and (not s.activeNames or s.activeNames[n]) then names[#names+1]=n end end; table.sort(names)
     local weights,prices,area,total={}, {},0,0
     for _,n in ipairs(names) do local g=s.goods[n]; local c=W.multiCrop(s,n) or W.crops[n]; local ref=E.reference(s,n)
         local ha=ref*12/(c.ha and c.yield or (s.cropYields and s.cropYields[n] or c.yield))
@@ -200,7 +235,7 @@ function W.event(s,name,g,closed)
     local draw=eventNoise(s,'event:'..name,closed)
     -- 9% per eligible pilot market/month, previously 3.25%.
     -- No guaranteed events; a quiet month remains possible.
-    if draw>.82 then
+    if draw>((s.liveProfile or 0)>=5 and s.marketFallback and s.marketFallback[name] and .96 or .82) then
         local selector=eventNoise(s,'event-kind:'..name,closed)
         local code=selector<-.25 and (W.cropFor(s,name) and 1 or 2) or selector<.45 and 3 or 4
         if code==g.eventCode or code==g.event2Code then return end
@@ -657,7 +692,7 @@ function W.scenario(s,trial)
     local t=clonePublic(s)
     t.forecastScenario=true
     if s.live then
-        t.forecastObserved=LELiveMarket.observations(s);t.forecastPublicEvents=LELiveMarket.publicEvents(s)
+        t.forecastObserved=LELiveMarket.observations(s);t.forecastPublicEvents=LELiveMarket.publicEvents(s);if s.live.activeCatalog then t.activeNames=clonePublic(s.live.activeCatalog) end
     end
     t.worldSeed=E.hash('forecast-v2:'..s.month..':'..trial,15821)
     for name,g in pairs(t.goods) do g.seed=E.hash(name,t.worldSeed); g.history={} end
@@ -688,44 +723,107 @@ function W.harvestDistance(s,name)
     return distance
 end
 local function percentile(a,index) table.sort(a); return a[index] end
-local function ensemble(s,horizon)
-    local parts={}; publicSignature(s,parts); if s.live then publicSignature(LELiveMarket.observations(s),parts);publicSignature(LELiveMarket.publicEvents(s),parts) end; local signature=table.concat(parts,'\31')
-    local cached=forecastCache[s]; if cached and cached.signature==signature and cached.horizon>=horizon then return cached.goods end
-    local out,base={},{}
-    for name,g in pairs(s.goods) do
-        if not s.activeNames or s.activeNames[name] then
-            base[name]=modelFactor(s,g,name); out[name]={}
-            for i=1,horizon do out[name][i]={prices={},coverage={},pressure={},base={},chain={},residual={},flows={}} end
-        end
+-- These top-level records are UI planning / contractual bookkeeping only;
+-- native receipts enter the model through the actual observed goods ledger.
+local nonEconomic={contracts=true,contractSeq=true,contractRelations=true,contractVirtual=true,contractVirtualOpen=true,contractPriority=true,contractAuto=true,contractBoard=true,farmPlanning=true,farmFieldPlan=true}
+local function forecastSignature(s)
+    local model={};for k,v in pairs(s)do if not nonEconomic[k] then model[k]=v end end
+    local parts={};publicSignature(model,parts)
+    if s.live then publicSignature(LELiveMarket.observations(s),parts);publicSignature(LELiveMarket.publicEvents(s),parts) end
+    return table.concat(parts,'\31')
+end
+local function cloneCheckpoint(t,seen)
+    seen=seen or {};if seen[t] then return seen[t] end
+    local out={};seen[t]=out
+    for k,v in pairs(t)do out[k]=type(v)=='table' and cloneCheckpoint(v,seen) or v end
+    return out
+end
+local jobs=setmetatable({}, {__mode='k'})
+-- Immutable start and end checkpoints let 6 -> 12 -> 24 months continue
+-- the exact same 31/61 independent paths instead of repeating their prefixes.
+local function prepareEnsemble(s,horizon,signature,cached)
+    local base,goods={},{}
+    for name,g in pairs(s.goods)do if not s.activeNames or s.activeNames[name] then base[name]=modelFactor(s,g,name);goods[name]=true end end
+    local model={};for k,v in pairs(s)do if not nonEconomic[k] then model[k]=v end end
+    local prefix=cached and cached.signature==signature and cached.states and cached.horizon<horizon and cached or nil
+    return {signature=signature,horizon=horizon,month=s.month,base=base,names=sortedKeys(goods),trials=s.liveEnabled and 31 or 61,prefix=prefix,template=not prefix and W.scenario(model,1) or nil}
+end
+local function computeEnsemble(p,yieldStep)
+    local out,states={},{};local trials=p.trials;local median=math.floor(trials/2)+1;local lower=math.floor(trials*.10)+1;local upper=trials-lower+1
+    local first=p.prefix and p.prefix.horizon+1 or 1
+    for _,name in ipairs(p.names)do
+        local a={};out[name]=a
+        for i=1,first-1 do a[i]=p.prefix.goods[name][i] end
+        for i=first,p.horizon do a[i]={prices={},coverage={},pressure={},base={},chain={},residual={},flows={}} end
     end
-    local trials=s.liveEnabled and 31 or 61; local median=math.floor(trials/2)+1;local lower=math.floor(trials*.10)+1;local upper=trials-lower+1
     for trial=1,trials do
-        local t=W.scenario(s,trial)
-        for i=1,horizon do
-            assert(E.advance(t,s.month+i))
+        local t=cloneCheckpoint(p.prefix and p.prefix.states[trial] or p.template)
+        if not p.prefix then
+            t.worldSeed=E.hash('forecast-v2:'..p.month..':'..trial,15821)
+            for name,g in pairs(t.goods)do g.seed=E.hash(name,t.worldSeed) end
+        end
+        for i=first,p.horizon do
+            assert(E.advance(t,p.month+i))
             for name,a in pairs(out) do
                 local g=t.goods[name]
                 local residual=(E.hash('native-residual:'..name..':'..i,t.worldSeed)/2147483647*2-1)*.025*math.sqrt(i)
-                a[i].prices[trial]=modelFactor(t,g,name)/base[name]*(1+residual)
-                a[i].residual[trial]=residual; a[i].pressure[trial]=t.balanceEnabled and E.pressure(g) or 1; a[i].base[trial]=g.factor; a[i].chain[trial]=t.chainsEnabled and g.chainCost or 1
+                a[i].prices[trial]=modelFactor(t,g,name)/p.base[name]*(1+residual)
+                a[i].residual[trial]=residual;a[i].pressure[trial]=t.balanceEnabled and E.pressure(g) or 1;a[i].base[trial]=g.factor;a[i].chain[trial]=t.chainsEnabled and g.chainCost or 1
                 if g.ledgerActive==1 and g.ledgerMonth==t.month-1 then
                     a[i].flows[trial]={offer=g.tradeOffer,sold=g.virtualSold,desired=g.lastDesired,bought=g.virtualBought,unmet=g.virtualUnmet,stock=g.tradeStock,harvest=g.lastHarvest,coverage=W.tradeCoverage(t,name),player=g.tradePlayer,exports=g.tradeExport,target=g.tradeTargetLitres,safety=g.tradeSafety,expectedUse=g.tradeExpectedUse,expectedDelivery=g.tradeExpectedDelivery,restockOrder=g.tradeRestockOrder,restockFilled=g.tradeRestockFilled,procurement=g.tradeProcurement,release=g.tradeReleasePlan,farm=g.farmStock,productionFactor=g.farmProductionFactor}
                 end
-                local coverage=W.coverage(t,name); if coverage then a[i].coverage[#a[i].coverage+1]=coverage end
+                local coverage=W.coverage(t,name);if coverage then a[i].coverage[#a[i].coverage+1]=coverage end
             end
+            if yieldStep then yieldStep() end
         end
+        -- Bound memory on huge filltype catalogs; no continuation after 24m.
+        if p.horizon<24 and #p.names*trials<=12000 then states[trial]=t end
     end
-    for _,a in pairs(out) do
-        for i,q in ipairs(a) do
-            -- Keep component values of the median-ranked price scenario, not
-            -- independent marginal medians that cannot explain the total.
-            local order={}; for j=1,trials do order[j]=j end
-            table.sort(order,function(x,y) if q.prices[x]==q.prices[y] then return x<y end; return q.prices[x]<q.prices[y] end)
+    for _,name in ipairs(p.names)do local a=out[name]
+        for i=first,p.horizon do local q=a[i]
+            local order={};for j=1,trials do order[j]=j end
+            table.sort(order,function(x,y)if q.prices[x]==q.prices[y] then return x<y end;return q.prices[x]<q.prices[y] end)
             local mid=order[median]
-            a[i]={month=s.month+i,price=q.prices[mid],low=q.prices[order[lower]],high=q.prices[order[upper]],coverage=#q.coverage==trials and percentile(q.coverage,median) or nil,pressure=q.pressure[mid],base=q.base[mid],chain=q.chain[mid],residual=q.residual[mid],flow=q.flows[mid]}
+            a[i]={month=p.month+i,price=q.prices[mid],low=q.prices[order[lower]],high=q.prices[order[upper]],coverage=#q.coverage==trials and percentile(q.coverage,median) or nil,pressure=q.pressure[mid],base=q.base[mid],chain=q.chain[mid],residual=q.residual[mid],flow=q.flows[mid]}
+        end
+        if yieldStep then yieldStep() end
+    end
+    return {signature=p.signature,goods=out,horizon=p.horizon,states=#states==trials and states or nil}
+end
+local function ensemble(s,horizon)
+    local signature=forecastSignature(s);local cached=forecastCache[s]
+    if cached and cached.signature==signature and cached.horizon>=horizon then return cached.goods end
+    local result=computeEnsemble(prepareEnsemble(s,horizon,signature,cached));forecastCache[s]=result
+    return result.goods
+end
+-- The in-game UI requests a non-blocking result. Simulation-only callers
+-- keep the synchronous API; no forecast uses a partially computed ensemble.
+local function requestEnsemble(s,horizon)
+    local signature=forecastSignature(s);local cached=forecastCache[s]
+    if cached and cached.signature==signature and cached.horizon>=horizon then return cached.goods end
+    local job=jobs[s]
+    if not job or job.signature~=signature then
+        local p=prepareEnsemble(s,horizon,signature,cached)
+        job={signature=signature,horizon=horizon,thread=coroutine.create(function()return computeEnsemble(p,coroutine.yield)end)};jobs[s]=job
+    end
+    return nil
+end
+function W.forecastPending(s)return jobs[s]~=nil end
+function W.cancelForecast(s)if s then jobs[s]=nil;forecastCache[s]=nil end end
+function W.pumpForecast(s,steps)
+    local job=jobs[s];if not job then return false end
+    local cached=forecastCache[s]
+    if cached and cached.signature==job.signature and cached.horizon>=job.horizon then jobs[s]=nil;return true end
+    for i=1,steps or 1 do
+        local ok,result=coroutine.resume(job.thread)
+        if not ok then jobs[s]=nil;return false,result end
+        if coroutine.status(job.thread)=='dead' then
+            jobs[s]=nil
+            if result.signature==forecastSignature(s) then forecastCache[s]=result end
+            return true -- refresh pending UI even when a stale result was dropped
         end
     end
-    forecastCache[s]={signature=signature,goods=out,horizon=horizon}; return out
+    return false
 end
 -- Shared public six-month scenario for future purchasing. Treat forecasted
 -- receipts as uncertain; this does not add accepted contracts to stocks.
@@ -733,10 +831,11 @@ function W.contractProjection(s)
     if not s.live or not s.goods or not s.worldSeed then return nil end
     return ensemble(s,6)
 end
-function W.forecast(s,name,price,horizon)
+function W.forecast(s,name,price,horizon,async)
     horizon=horizon or 6; if horizon~=6 and horizon~=12 and horizon~=24 then return nil end
     if not s.goods[name] or not E.valid(price) or price<=0 then return nil end
-    local ratios=ensemble(s,horizon)[name]; if not ratios then return nil end
+    local values;if async then values=requestEnsemble(s,horizon) else values=ensemble(s,horizon) end
+    local ratios=values and values[name];if not ratios then return nil end
     local result={};local g=s.goods[name];local adjusted=price*modelFactor(s,g)/modelFactor(s,g,name)
     for i=1,horizon do local q=ratios[i]; result[i]={month=q.month,price=q.price*adjusted,low=q.low*adjusted,high=q.high*adjusted,coverage=q.coverage,pressure=q.pressure,base=q.base,chain=q.chain,residual=q.residual,flow=q.flow and clonePublic(q.flow) or nil} end
     if (s.liveProfile or 0)>=4 then
@@ -747,11 +846,12 @@ function W.forecast(s,name,price,horizon)
 end
 -- UI-only batch projection using the same median and adjustment as W.forecast.
 -- Requests are {name={price=liveQuote,months=harvestDistance}}.
-function W.harvestPrices(s,requests)
+function W.harvestPrices(s,requests,async)
     local out,maximum={},0
     for name,r in pairs(requests or {})do if s.goods[name] and E.valid(r.price) and r.price>0 then maximum=math.max(maximum,math.max(1,math.min(24,r.months or 6)));out[name]=r.price end end
     if maximum==0 or not s.forecastEnabled then return out end
-    local horizon=maximum<=6 and 6 or maximum<=12 and 12 or 24;local values=ensemble(s,horizon)
+    local horizon=maximum<=6 and 6 or maximum<=12 and 12 or 24;local values;if async then values=requestEnsemble(s,horizon) else values=ensemble(s,horizon) end
+    if not values then return {} end
     for name,p in pairs(out)do local r=requests[name];local h=math.floor(math.max(1,math.min(24,r.months or 6)));local q=values[name] and values[name][h];local g=s.goods[name]
         if q then out[name]=q.price*p*modelFactor(s,g)/modelFactor(s,g,name)end
     end

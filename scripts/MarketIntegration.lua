@@ -9,7 +9,7 @@ local L=LELiveMarket
 local C=LEMarketContracts
 local D,U=LEMarketUIData,LEAgrarMarketUI
 local M={}
-local VERSION='0.5.8.1'
+local VERSION='0.5.8.3'
 local unpackValues=table.unpack or unpack
 local function pack(...) return {n=select('#',...),...} end
 LEMarketDiagnostics={lines={},dropped=0}
@@ -22,7 +22,17 @@ local function log(tag,...)
     if #diag.lines>30000 then local keep={}; for i=1001,#diag.lines do keep[#keep+1]=diag.lines[i] end; diag.lines=keep; diag.dropped=diag.dropped+1000 end
 end
 diag.log=log
+function M:marketCoverage()
+    local s=self.state;if not s then return end
+    local covered,total=0,0
+    for _,n in ipairs(L.keys(s.activeNames or s.goods)) do
+        local q=s.live and s.live.rows[n];total=total+1;if q then covered=covered+1 end
+        log('MARKET_COVERAGE',n,'mode='..L.mode(s,n),'monthlyReference='..(q and tostring(q.ref) or '-'),'stock='..(q and tostring(q.stock) or '-'),'target='..(q and tostring(q.plan.target) or '-'))
+    end
+    log('MARKET_COVERAGE_TOTAL','quantities='..covered,'discovered='..total,'profile='..tostring(s.liveProfile))
+end
 function M:exportDiagnostics()
+    self:marketCoverage()
     -- Use GIANTS XML API (same mechanism as saved market state). No dependence
     -- on Lua io/os or permission to read the live game log.
     if type(getUserProfileAppPath)~='function' then return false,T('Profilpfad nicht verfügbar') end
@@ -434,7 +444,7 @@ function M:quote(name)
     end end
     self.quotes[name]=count>0 and total/count or nil; self.quoteCounts[name]=count
     if self.visual and self.visual.name==name and self.visual.graph and self.state.forecastEnabled then
-        local g=self.state.goods[name]; local f=not self.priceForecastHidden and W.forecast(self.state,name,self.quotes[name]) or nil
+        local g=self.state.goods[name]; local f=not self.priceForecastHidden and W.forecast(self.state,name,self.quotes[name],6,self.asyncForecast) or nil
         self.visual.graph=LEMarketChart.layout(g.history,self.state.month,f,self.quotes[name],self.chartMonths) or self.visual.graph
     end
     return self.quotes[name]
@@ -663,7 +673,7 @@ function M:installChart()
                 local german=Locale.isGerman()
                 local msg=german and 'Living Economy: Historie wird erfasst (keine Saisonprognose).' or 'Living Economy: recording history (no seasonal forecast).'
                 if h then msg=string.format(german and 'Living Economy: Letzte Messung %s | %d Monatswerte' or 'Living Economy: Last sample %s | %d monthly samples',Locale.money(h.price)..Locale.volumeUnit(),#g.history) end
-                local graph=g and LEMarketChart.layout(g.history,M.state.month,M.state.forecastEnabled and not M.priceForecastHidden and W.forecast(M.state,name,M.quotes[name]) or nil,M.quotes[name],M.chartMonths)
+                local graph=g and LEMarketChart.layout(g.history,M.state.month,M.state.forecastEnabled and not M.priceForecastHidden and W.forecast(M.state,name,M.quotes[name],6,M.asyncForecast) or nil,M.quotes[name],M.chartMonths)
                 if graph and canDraw(obj) and M.drawHook and not M.drawFailed then
                     M.visual.graph=graph; M.visual.axes={}
                     local axes={}; for _,axis in pairs(obj.monthTexts or {}) do axes[#axes+1]=axis end
@@ -692,6 +702,7 @@ function M:installChart()
         local d=p.draw; local old=rawget(p,'draw')
         local dw=function(obj,...)
             local r=pack(d(obj,...))
+            if obj.visible and obj.currentPage==1 and M.visual then M:pumpForecastFrame() end
             local ok,err=pcall(M.drawHistory,M,obj)
             if not ok then
                 M.drawFailed=true; log('CHART_DRAW_ERROR',err)
@@ -745,6 +756,7 @@ function M:refreshChart()
     local p=page(); if p and p.visible and p.currentPage==1 then p:updateFluctuations() end
 end
 function M:deactivate()
+    W.cancelForecast(self.state)
     self:clearContractProbe()
     if self.state then self:watchSales(); self.state.enabled=false; for _,g in pairs(self.state.goods) do g.pendingSales=0 end end
     for _,h in pairs(self.stationHooks or {}) do restore(h) end
@@ -943,14 +955,14 @@ function M:surveyFields(quiet)
     local fields=safeCall(fm,'getFields') or (fm and fm.fields)
     local survey={farmFields={},area=0,count=0,missing=0,source='terrain-reference-fallback',crops={},farms={},farmAreas={},yields={},strawYields={},strawPotential=0,sow={},harvest={},catchCrops={}}
     local seen={};local names=self.ids or {}
-    local fruitGoods={};local registered={};local info=g_currentMission and g_currentMission.missionInfo;local growth=info and info.growthMode
+    local fruitGoods={};local registered={};local idsByName={};for id,n in pairs(names) do idsByName[n]=id end;local info=g_currentMission and g_currentMission.missionInfo;local growth=info and info.growthMode
     local function register(d,id)
         if type(d)~='table' then return end
         local fi=d.index or id;if registered[fi] then return end
-        local canonical=safeCall(ft,'getFillTypeIndexByFruitTypeIndex',d.index) or (type(d.fillType)=='table' and d.fillType.index) or id
-        local wi=safeCall(ft,'getWindrowFillTypeIndexByFruitTypeIndex',d.index);local n=names[canonical];local y=d.literPerSqm
+        local canonical=safeCall(ft,'getFillTypeIndexByFruitTypeIndex',d.index) or (type(d.fillType)=='table' and d.fillType.index) or d.fillTypeIndex or (type(d.fillType)=='number' and d.fillType) or idsByName[d.name] or id
+        local wi=safeCall(ft,'getWindrowFillTypeIndexByFruitTypeIndex',d.index) or d.windrowFillTypeIndex;local n=names[canonical];local y=d.literPerSqm
         -- Windrow-only forage has one primary output, not a second crop acreage.
-        if names[wi] and names[wi]~='STRAW' and (not n or n==names[wi] or n=='GRASS' or n=='ALFALFA' or n=='CLOVER') then n=names[wi];y=d.windrowLiterPerSqm end
+        if names[wi] and names[wi]~='STRAW' and (not n or n==names[wi] or n=='GRASS' or n=='ALFALFA' or n=='CLOVER' or not E.valid(y) or y<=0) then n=names[wi];y=d.windrowLiterPerSqm end
         if not n then return end
         fruitGoods[fi]=n;registered[fi]=true
         if safeCall(d,'getIsCatchCrop')==true then survey.catchCrops[n]=true end
@@ -1033,6 +1045,7 @@ function M:calibrateWorld()
     local s=self.state;local survey=self:surveyFields()
     -- Never alter the inputs needed to replay an existing month checkpoint.
     if s.live or s.liveRestore then log('WORLD_CALIBRATION_DEFERRED','until next month');return end
+    s.liveProfile=s.liveProfile or L.profile
     local previous={};for name in pairs(W.crops) do previous[name]=E.reference(s,name) end
     if survey.area>0 then s.fieldArea=xmlFloat(survey.area) end
     s.cropYields=s.cropYields or {}
@@ -1084,7 +1097,7 @@ function M:worldReport(light)
     for _,name in ipairs({'WHEAT','BARLEY','OAT','MAIZE','CANOLA','MILK','BUFFALOMILK','GOATMILK','SILAGE','FLOUR','BREAD','CHEESE','MOZZARELLA'}) do
         local g=s.goods[name]; if g and self.activeNames[name] then
             log('WORLD_GOOD',name,'month='..g.worldMonth,'reference='..tostring(E.reference(s,name)),'settledReference='..g.virtualReferenceUsed,'openingFarm='..g.lastOpeningFarm,'harvest='..g.lastHarvest,'farmStock='..g.farmStock,'loss='..g.lastLoss,'yield='..g.lastYield,'areaFactor='..g.areaFactor,'sold='..g.virtualSold,'desired='..g.lastDesired,'bought='..g.virtualBought,'directConsumerUsed='..tostring(g.directConsumerUsed),'directIndustryUsed='..tostring(g.directIndustryUsed),'unmet='..g.virtualUnmet,'marketDelta='..g.virtualStockDelta,'event='..g.eventCode,'eventUntil='..g.eventUntil,'eventSeverity='..g.eventSeverity,'chain='..g.chainCost,'rumorCode='..g.rumorCode,'rumorDue='..g.rumorDue,'rumorProbability='..g.rumorProbability,'rumorResult='..g.rumorResult,'event2='..g.event2Code,'event2Until='..g.event2Until,'event2Severity='..g.event2Severity)
-            if g.ledgerActive==1 then log('TRADE_LEDGER',name,'closed='..g.ledgerMonth,'opening='..g.tradeOpening,'offer='..g.tradeOffer,'sold='..g.virtualSold,'player='..g.tradePlayer,'desired='..g.lastDesired,'bought='..g.virtualBought,'directConsumerUsed='..tostring(g.directConsumerUsed),'directIndustryUsed='..tostring(g.directIndustryUsed),'unmet='..g.virtualUnmet,'deliveryGap='..math.max(0,g.lastDesired-g.virtualSold-g.tradePlayer-(g.directConsumerUsed or 0)-(g.directIndustryUsed or 0)),'reserveDraw='..math.max(0,g.virtualBought-g.virtualSold-g.tradePlayer-(g.directConsumerUsed or 0)-(g.directIndustryUsed or 0)),'capacity='..W.tradeCapacity(name)*g.virtualReferenceUsed,'exports='..g.tradeExport,'stock='..g.tradeStock,'pressure='..g.tradePressure,'tradeCoverage='..tostring(W.tradeCoverage(s,name)),'historyMonths='..#(g.tradeHistory or {})) end
+            if g.ledgerActive==1 then log('TRADE_LEDGER',name,'closed='..g.ledgerMonth,'opening='..g.tradeOpening,'offer='..g.tradeOffer,'sold='..g.virtualSold,'player='..g.tradePlayer,'desired='..g.lastDesired,'bought='..g.virtualBought,'directConsumerUsed='..tostring(g.directConsumerUsed),'directIndustryUsed='..tostring(g.directIndustryUsed),'unmet='..g.virtualUnmet,'deliveryGap='..math.max(0,g.lastDesired-g.virtualSold-g.tradePlayer-(g.directConsumerUsed or 0)-(g.directIndustryUsed or 0)),'reserveDraw='..math.max(0,g.virtualBought-g.virtualSold-g.tradePlayer-(g.directConsumerUsed or 0)-(g.directIndustryUsed or 0)),'capacity='..W.tradeCapacity(name)*g.virtualReferenceUsed,'imports='..(g.tradeImports or 0),'exports='..g.tradeExport,'stock='..g.tradeStock,'pressure='..g.tradePressure,'tradeCoverage='..tostring(W.tradeCoverage(s,name)),'historyMonths='..#(g.tradeHistory or {})) end
             if g.ledgerActive==1 and g.stageIntervals>0 then log('HARVEST_STAGES',name,'closed='..g.ledgerMonth,'intervals='..g.stageIntervals,'firstHarvest='..g.stageEarlyHarvest,'firstSold='..g.stageEarlySold,'firstUnmet='..g.stageEarlyUnmet,'peakStock='..g.stagePeakStock) end
             if g.ledgerActive==1 and g.tradeTargetLitres>0 then log('STOCK_POLICY',name,'target='..g.tradeTargetLitres,'previousTarget='..g.tradePreviousTarget,'stock='..g.tradeStock,'safety='..g.tradeSafety,'capacity='..g.tradeCapacityLitres,'expectedUse='..g.tradeExpectedUse,'expectedDelivery='..g.tradeExpectedDelivery,'restockOrder='..g.tradeRestockOrder,'restockFilled='..g.tradeRestockFilled,'procurement='..g.tradeProcurement,'releasePlan='..g.tradeReleasePlan,'risk='..g.tradeRisk,'farmCapacity='..g.tradeFarmCapacity,'farmExcess='..g.tradeFarmExcess,'productionFactor='..g.farmProductionFactor,'useTrend='..g.farmUseTrend,'unaccepted='..math.max(0,g.tradeOffer-g.virtualSold),'farmStorageLoss='..g.farmStorageLoss,'farmOverflowLoss='..g.farmOverflowLoss) end
             for _,ev in ipairs(W.activeEvents(s,g,s.month)) do log('EVENT_ACTIVE',name,'code='..ev.code,'until='..ev.untilMonth,'severity='..ev.severity) end
@@ -1181,7 +1194,7 @@ function M:batchTest(mode)
             local invalidTrade
             if g.ledgerMonth==g.virtualMonth and g.tradeStock>=0 then
                 local tol=math.max(.25,(g.tradeOpening+g.virtualSold+g.tradePlayer)*.000002)
-                invalidTrade=math.abs(g.tradeOpening+g.virtualSold+g.tradePlayer-g.virtualBought+(g.directConsumerUsed or 0)+(g.directIndustryUsed or 0)-g.tradeExport-g.tradeStock)>tol or math.abs(g.lastDesired-g.virtualBought-g.virtualUnmet)>tol or g.virtualSold>g.tradeOffer+tol or g.tradeStock<0
+                invalidTrade=math.abs(g.tradeOpening+g.virtualSold+g.tradePlayer+(g.tradeImports or 0)-g.virtualBought+(g.directConsumerUsed or 0)+(g.directIndustryUsed or 0)-g.tradeExport-g.tradeStock)>tol or math.abs(g.lastDesired-g.virtualBought-g.virtualUnmet)>tol or g.virtualSold>g.tradeOffer+tol or g.tradeStock<0
                 if g.tradeTargetLitres>0 then invalidTrade=invalidTrade or g.tradeTargetLitres>g.tradeCapacityLitres+tol or g.tradeSafety>g.tradeTargetLitres+tol or g.tradeStock>g.tradeCapacityLitres+tol or g.tradeRestockFilled>g.tradeRestockOrder+tol or g.tradeRestockFilled>math.max(0,g.tradeStock-g.tradeOpening)+tol end
             else invalidTrade=math.abs(g.virtualStockDelta-(g.virtualSold-g.virtualBought)/(5*g.virtualReferenceUsed))>.00001 end
             if math.abs(g.lastOpeningFarm+g.lastHarvest-g.virtualSold-g.lastLoss-g.farmStock)>tolerance or invalidTrade then
@@ -1323,6 +1336,57 @@ function M:syncContractSource()
         return unpackValues(result,2,result.n)
     end
     self.contractSourceHook={obj=v,key='dischargeToObject',previous=previous,wrapper=wrapper};v.dischargeToObject=wrapper
+end
+-- Train exports are confirmed by the native placeable, not by the
+-- currently selected vehicle. The only allowed scope is the actual native
+-- sellGoods call, bound to its destination, rental farm and loaded fill types.
+-- No sales are synthesized here; the native station still owns the transaction.
+function M:contractTrainScope(obj)
+    local spec=obj.spec_trainSystem
+    local mission=g_currentMission
+    if not self.state or not self.state.enabled or not self.state.live or self.state.contractAuto==false or self.failed or self.contractTrainSource or not mission or mission.isServer==false or obj.isServer==false or type(spec)~='table' or spec.isRented~=true or spec.rentFarmId~=self:contractFarm() or not E.valid(spec.rentFarmId) or spec.rentFarmId<=0 or type(spec.sellingStation)~='table' or type(spec.railroadVehicles)~='table' or not ToolType or ToolType.UNDEFINED==nil then return nil end
+    local st=spec.sellingStation
+    local h=self.contractHooks and self.contractHooks[st]
+    if not h or st[h.key]~=h.wrapper then return nil end
+    local scope={station=st,farm=spec.rentFarmId,remaining={}}
+    for _,v in ipairs(spec.railroadVehicles) do
+        if type(v.getFillUnits)=='function' then
+            for _,u in ipairs(v:getFillUnits() or {}) do
+                if E.valid(u.fillLevel) and u.fillLevel>0 and E.valid(u.fillType) and self.ids[u.fillType] then
+                    scope.remaining[u.fillType]=(scope.remaining[u.fillType] or 0)+u.fillLevel
+                end
+            end
+        end
+    end
+    return scope
+end
+function M:syncContractTrains()
+    self.contractTrainHooks=self.contractTrainHooks or {}
+    local mission=g_currentMission
+    local places=mission and mission.placeableSystem and mission.placeableSystem.placeables
+    if type(places)~='table' then return end
+    local seen={}
+    for k,v in pairs(places) do
+        local p=type(v)=='table' and v or type(k)=='table' and k
+        if p and not seen[p] and type(p.spec_trainSystem)=='table' and type(p.sellGoods)=='function' then
+            seen[p]=true
+            if not self.contractTrainHooks[p] then
+                local original=p.sellGoods;local previous=rawget(p,'sellGoods')
+                local wrapper=function(obj,...)
+                    local old=M.contractTrainSource
+                    local ok,scope=pcall(M.contractTrainScope,M,obj)
+                    -- Never leak the outer scope into a nested native/mod call.
+                    M.contractTrainSource=ok and scope or nil
+                    local r=pack(pcall(original,obj,...));M.contractTrainSource=old
+                    if not r[1] then error(r[2],0) end
+                    return unpackValues(r,2,r.n)
+                end
+                self.contractTrainHooks[p]={obj=p,key='sellGoods',previous=previous,wrapper=wrapper};p.sellGoods=wrapper
+                log('CONTRACT_TRAIN_HOOK',C.stationName(type(p.spec_trainSystem.sellingStation)=='table' and p.spec_trainSystem.sellingStation or {}) or '?')
+            end
+        end
+    end
+    for p,h in pairs(self.contractTrainHooks) do if not seen[p] then restore(h);self.contractTrainHooks[p]=nil end end
 end
 -- Only a native mission which could consume this specific sale has priority.
 -- FS25 mission.type.name, sellingStation and fillTypeIndex are used by native
@@ -1499,12 +1563,18 @@ function M:contractCommand(mode,id)
     end;return T('Keine passende Aktion / kein Angebot')
 end
 local function validCounter(v) return E.valid(v) and v>=0 end
-function M:contractCandidates(obj,farm,id,toolType)
+function M:contractCandidates(obj,farm,id,toolType,litres)
     local s=self.state;local mission=g_currentMission
     if not s or not s.enabled or s.contractAuto==false or self.failed or not s.live or month()~=s.month or farm~=self:contractFarm() or not mission or mission.isServer==false or not MoneyType or type(mission.addMoney)~='function' or self.contractMoneyScope then return nil end
     local n=C.stationName(obj);if not n or not self.ids[id] then return nil end
     local list=C.match(s,farm,n,self.ids[id]);if #list==0 then return nil end
     local v=self.contractSource;local verified=false
+    local train=self.contractTrainSource
+    if train then
+        -- Scope mismatch is never treated as another kind of player delivery.
+        if train.station~=obj or train.farm~=farm or not ToolType or toolType~=ToolType.UNDEFINED or not E.valid(litres) or litres<=0 or litres>(train.remaining[id] or 0)+.001 then return nil end
+        verified=true
+    end
     if ToolType and ToolType.BALE~=nil and toolType==ToolType.BALE then verified=true end
     if self.contractPalletSource and self.contractPalletSource.target==obj then verified=true end
     if not verified and v and v==self:contractVehicle() then
@@ -1526,7 +1596,11 @@ end
 -- calls remain native. Validate received/paid counters against actual money;
 -- on unknown engine paths replay the full native amount and count no contract.
 function M:contractSale(original,obj,farm,litres,id,...)
-    local ok,list,watched=pcall(self.contractCandidates,self,obj,farm,id,select(2,...))
+    local ok,list,watched=pcall(self.contractCandidates,self,obj,farm,id,select(2,...),litres)
+    local train=self.contractTrainSource
+    if train and obj==train.station and farm==train.farm and ToolType and select(2,...)==ToolType.UNDEFINED and E.valid(litres) and litres>0 and train.remaining[id] then
+        train.remaining[id]=math.max(0,train.remaining[id]-litres)
+    end
     if not ok or not list or not E.valid(litres) or litres<=0 then return original(obj,farm,litres,id,...) end
     local beforeR=type(obj.totalReceived)=='table' and obj.totalReceived[id];local beforeP=type(obj.totalPaid)=='table' and obj.totalPaid[id]
     if not validCounter(beforeR) or not validCounter(beforeP) then return original(obj,farm,litres,id,...) end
@@ -1566,7 +1640,7 @@ function M:contractSale(original,obj,farm,litres,id,...)
             self.contractDirectExcluded=self.contractDirectExcluded or {};local byStation=self.contractDirectExcluded[obj] or {};self.contractDirectExcluded[obj]=byStation
             local ex=byStation[id] or {litres=0,paid=0};ex.litres=ex.litres+direct;ex.paid=ex.paid+paid;byStation[id]=ex
         end
-        C.commitDelivery(plan,used,total*ratio);self.contractOfferCache=nil;self.contractProbeCount=(self.contractProbeCount or 0)+1; if self.contractProbeCount<=200 or self.contractProbeCount%100==0 or plan[#plan].c.status=='completed' then log('CONTRACT_DELIVERY',self.ids[id],C.stationName(obj),'litres='..dr,'contract='..used,'surplus='..(dr-used),'held='..(total*ratio),'paid='..(total*(1-ratio))) end
+        C.commitDelivery(plan,used,total*ratio);self.contractOfferCache=nil;self.contractProbeCount=(self.contractProbeCount or 0)+1; if self.contractProbeCount<=200 or self.contractProbeCount%100==0 or plan[#plan].c.status=='completed' then log('CONTRACT_DELIVERY',self.ids[id],C.stationName(obj),'litres='..dr,'contract='..used,'surplus='..(dr-used),'held='..(total*ratio),'paid='..(total*(1-ratio)),train and 'source=train' or 'source=unload') end
         for _,item in ipairs(plan) do if item.c.status=='completed' and mission.addIngameNotification and FSBaseMission and FSBaseMission.INGAME_NOTIFICATION_INFO then pcall(mission.addIngameNotification,mission,FSBaseMission.INGAME_NOTIFICATION_INFO,T('Living Economy: Vertrag vollständig – im Agrarmarkt abrechnen')) end end
     elseif dr>0 and not missionConsumed then for _,c in ipairs(list) do c.technicalHold=1 end;self.contractFallbackCount=(self.contractFallbackCount or 0)+1;if self.contractFallbackCount<=30 or self.contractFallbackCount%100==0 then log('CONTRACT_NATIVE_FALLBACK',self.ids[id],'received='..dr,'counterPaid='..dp,'capturedBase='..base,'capturedTotal='..total) end end
     if not result[1] then error(result[2],0) end;return unpackValues(result,2,result.n)
@@ -1591,17 +1665,18 @@ function M:syncContractProbe()
                 self.contractPalletHooks[trigger]={obj=trigger,key='unloadPallets',previous=prev,wrapper=w};trigger.unloadPallets=w;log('CONTRACT_PALLET_HOOK',C.stationName(st))
             end
         end
-    end;self:syncContractSource()
+    end;self:syncContractTrains();self:syncContractSource()
 end
 function M:clearContractProbe()
+    for _,h in pairs(self.contractTrainHooks or {}) do restore(h) end;self.contractTrainHooks={};self.contractTrainSource=nil
     for _,h in pairs(self.contractPalletHooks or {}) do restore(h) end;self.contractPalletHooks={};self.contractPalletSource=nil
     for _,h in pairs(self.contractHooks or {}) do restore(h) end;self.contractHooks={};self:clearContractArm();self.contractSelected=nil
     if self.contractBinding and g_inputBinding and g_inputBinding.removeActionEvent then pcall(g_inputBinding.removeActionEvent,g_inputBinding,self.contractBinding) end;self.contractBinding=nil;self.contractBindingContext=nil;self.contractLastFailure=nil;self.contractProbeEnabled=false;self.contractOfferCache=nil
 end
 function M:loadMap()
-    diag.lines={}; diag.dropped=0;self.compatibilitySignature=nil;self.liveCatalogSig=nil;self.contractHooks={};self.contractPalletHooks={};self.contractPalletSource=nil;self.contractArm=nil;self.contractSourceHook=nil;self.contractSource=nil;self.contractSelected=nil;self.contractMapTarget=nil;self.contractBinding=nil;self.contractBindingContext=nil;self.contractLastFailure=nil;self.contractMissionNotice={};self.contractProbeEnabled=false;self.contractOfferCache=nil;self.contractProbeCount=0;self.fieldSurvey=nil;self.contractProjectionCache=nil
-    self.uiRevision=0; self.uiArchive=D and D.new() or nil; self.marketPageReady=false; self.marketFrame=nil; self.priceMouseHook=nil; self.priceHits=nil; self.priceForecastHidden=false
-    self.contractDirectExcluded={};self.contractStockCache=nil;self.contractBoardError=nil;self.contractSurveyElapsed=5000;self.startWait=nil;self.chartMonths=12; self.active=true; self.elapsed=0; self.ready=false; self.failed=false; self.state=nil; self.ids={}; self.activeNames={}; self.stationHooks={}; self.visual=nil; self.lastChart=nil; self.drawFailed=false; self.nativeHistoryDepth=nil; self.seasonScope=nil; self.seasonSeen={}; self.factors={}; self.quotes={}; self.quoteCounts={}; self.catalogCount=nil; self.catalogElapsed=0; self.salesCounters={}
+    diag.lines={}; diag.dropped=0;self.compatibilitySignature=nil;self.liveCatalogSig=nil;self.contractHooks={};self.contractPalletHooks={};self.contractPalletSource=nil;self.contractTrainHooks={};self.contractTrainSource=nil;self.contractArm=nil;self.contractSourceHook=nil;self.contractSource=nil;self.contractSelected=nil;self.contractMapTarget=nil;self.contractBinding=nil;self.contractBindingContext=nil;self.contractLastFailure=nil;self.contractMissionNotice={};self.contractProbeEnabled=false;self.contractOfferCache=nil;self.contractProbeCount=0;self.fieldSurvey=nil;self.contractProjectionCache=nil
+    self.uiRevision=0;self.asyncForecast=type(coroutine)=='table' and type(coroutine.create)=='function'; self.uiArchive=D and D.new() or nil; self.marketPageReady=false; self.marketFrame=nil; self.priceMouseHook=nil; self.priceHits=nil; self.priceForecastHidden=false
+    self.marketModeSig=nil;self.liveCatalogSig=nil;self.contractDirectExcluded={};self.contractStockCache=nil;self.contractBoardError=nil;self.contractSurveyElapsed=5000;self.startWait=nil;self.chartMonths=12; self.active=true; self.elapsed=0; self.ready=false; self.failed=false; self.state=nil; self.ids={}; self.activeNames={}; self.stationHooks={}; self.visual=nil; self.lastChart=nil; self.drawFailed=false; self.nativeHistoryDepth=nil; self.seasonScope=nil; self.seasonSeen={}; self.factors={}; self.quotes={}; self.quoteCounts={}; self.catalogCount=nil; self.catalogElapsed=0; self.salesCounters={}
     self.commands={{'leMarket','cmd'},{'leMarketHistory','history'},{'leMarketShock','shock'},{'leMarketSeason','season'},{'leMarketInspect','inspect'},{'leMarketBalance','balance'},{'leMarketSales','sales'},{'leMarketVirtual','virtual'},{'leMarketRegion','region'},{'leMarketLinks','links'},{'leMarketWorld','world'},{'leMarketTest','batchTest'},{'leMarketChart','chartRange'},{'leMarketUI','marketUICommand'},{'leMarketExport','exportCommand'},{'leMarketContracts','contractCommand'}}
     for _,c in ipairs(self.commands) do addConsoleCommand(c[1],'Living Economy',c[2],self) end
     log('LOAD',VERSION,'automatic first activation; persisted settings respected')
@@ -1614,7 +1689,20 @@ function M:advanceClock()
         if L.enabled(s) then
             while s.month<now do
                 local l=s.live or L.begin(s);local old=s.month;local planned=C.virtualPlan(s,l)
+                local before=s.business or {}
                 assert(E.advance(s,old+1));C.closeVirtual(s,l,planned,old)
+                for _,out in ipairs(L.keys(s.business or {}))do local b=s.business[out];local prev=before[out]
+                    local announced=b.foundedAt and not (prev and prev.foundedAt)
+                    local opened=b.foundedAt and b.foundedAt==s.month
+                    if announced or opened then
+                        local name=C.foundedName(s,out);log(announced and 'BUSINESS_FOUNDATION_PLANNED' or 'BUSINESS_FOUNDATION_OPEN',out,name,b.foundedAt)
+                        local mission=g_currentMission
+                        if mission and mission.addIngameNotification and FSBaseMission and FSBaseMission.INGAME_NOTIFICATION_INFO then
+                            local prefix=announced and (Locale.isGerman() and 'Neugründung angekündigt: ' or 'New business announced: ') or (Locale.isGerman() and 'Neuer Betrieb eröffnet: ' or 'New business opened: ')
+                            pcall(mission.addIngameNotification,mission,FSBaseMission.INGAME_NOTIFICATION_INFO,'Living Economy: '..prefix..Locale.buyer(name,D.title)..' · '..D.date(b.foundedAt))
+                        end
+                    end
+                end
                 log('LIVE_MONTH_CLOSED',old,'slots=12','goods='..#L.keys(l.rows),'recipes='..#l.routes)
                 if s.month==now then self:calibrateWorld() end
             end
@@ -1635,7 +1723,11 @@ function M:advanceClock()
             for n,q in pairs(l.rows) do q.pending=q.pending+(s.goods[n].pendingSales or 0) end
             log('LIVE_MONTH_OPEN',s.month,'goods='..#L.keys(l.rows),'recipes='..#l.routes,'slot='..l.slot,'profile='..tostring(s.liveProfile))
             local sig=L.signature(l);local catalog={};for _,r in ipairs(l.routes) do catalog[#catalog+1]=r.out..':'..r.signature end;local catalogSig=E.hash(table.concat(catalog,'|'),38471)
-            if self.liveCatalogSig~=catalogSig then self.liveCatalogSig=catalogSig;for _,r in ipairs(l.routes) do log('LIVE_RECIPE',r.out,r.signature,'regionalCapacity='..r.capacity) end end
+            if self.liveCatalogSig~=catalogSig or self.marketModeSig~=E.hash(table.concat(L.keys(l.rows),'|')..':'..tostring(s.liveProfile),38471) then
+                self.liveCatalogSig=catalogSig;self.marketModeSig=E.hash(table.concat(L.keys(l.rows),'|')..':'..tostring(s.liveProfile),38471)
+                for _,r in ipairs(l.routes) do log('LIVE_RECIPE',r.out,r.signature,'regionalCapacity='..r.capacity) end
+                self:marketCoverage()
+            end
         end
         C.virtualPlan(s,l)
         if fresh or l.slot~=old then
@@ -1670,7 +1762,7 @@ function M:tick()
             if not yes then self.failed=true; log('BLOCKED',reason); return end
         end
         if L.enabled(self.state) then L.configure(self.state) end
-        if self.state.liveRestore then assert(L.enabled(self.state),'saved live model unavailable'); L.restore(self.state);log('LIVE_RESTORED',self.state.month,self.state.live.slot); self:refreshFactors();if D and self.uiArchive then D.captureLive(self.state,self.uiArchive) end end
+        if self.state.liveRestore then assert(L.enabled(self.state),'saved live model unavailable'); L.restore(self.state);log('LIVE_RESTORED',self.state.month,self.state.live.slot);self:marketCoverage(); self:refreshFactors();if D and self.uiArchive then D.captureLive(self.state,self.uiArchive) end end
         if D and self.uiArchive then D.capture(self.state,self.uiArchive); D.track(self.state,self.uiArchive) end
         log('READY',self.state.month,self.state.enabled); log('REGION_INIT',self.state.regionMode,self.state.regionScale,tostring(g_currentMission.terrainSize))
     end
@@ -1703,8 +1795,20 @@ function M:tick()
         if self.catalogElapsed>=30000 then self.catalogElapsed=0; self:discover(); self:refreshFactors(); self:syncStations(); self:sample() end
     end
 end
+function M:pumpForecastFrame()
+    if not self.active or self.failed or not self.asyncForecast or not self.state or not self.state.enabled then return end
+    local ok,ready,err=pcall(W.pumpForecast,self.state,1)
+    if not ok then log('FORECAST_JOB_ERROR',ready);W.cancelForecast(self.state);self.asyncForecast=false;return end
+    if ready then self.uiRevision=(self.uiRevision or 0)+1
+        if self.visual and self.visual.name then self:quote(self.visual.name) end
+    elseif err then log('FORECAST_JOB_ERROR',err);self.asyncForecast=false end
+end
 function M:update(dt)
     if not self.active or self.failed then return end
+    -- GUI draws drive jobs while the singleplayer simulation is paused.
+    -- Outside menus, process one scenario-month per game frame instead.
+    local frame=self.marketFrame;local visual=self.visual
+    if not (frame and frame.leOpen and frame.visible) and not (visual and visual.p.visible and visual.p.currentPage==1 and self.drawHook) then self:pumpForecastFrame() end
     self.contractSurveyElapsed=math.min(5000,(self.contractSurveyElapsed or 5000)+dt)
     if self.state and self.state.enabled then local ok,err=pcall(self.syncContractSource,self);if not ok then self:clearContractArm();log('CONTRACT_SOURCE_ERROR',err) end end
     self.elapsed=self.elapsed+dt; if self.elapsed<2000 then return end; self.elapsed=0
@@ -1712,6 +1816,7 @@ function M:update(dt)
     if not ok then self:clearContractProbe(); self.failed=true; if U and self.marketFrame then pcall(U.releaseSearch,self.marketFrame.ui) end; if self.state then self.state.enabled=false end; pcall(self.restoreChartVisual,self); for _,h in pairs(self.stationHooks) do restore(h) end; self.stationHooks={}; log('ERROR',err) end
 end
 function M:deleteMap()
+    W.cancelForecast(self.state)
     self.contractMapTarget=nil
     self:clearContractProbe()
     self.active=false; pcall(self.restoreChartVisual,self); restore(self.priceMouseHook); self.priceMouseHook=nil; if U then pcall(U.detach,self) end

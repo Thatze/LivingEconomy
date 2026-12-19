@@ -274,7 +274,7 @@ local function quote(u,n)
     return u.prices[n] or nil
 end
 local function forecastFor(u,n,p,horizon)
-    refreshCache(u); local k=n..':'..(horizon or 6); if u.forecasts[k]==nil then u.forecasts[k]=W.forecast(u.manager.state,n,p,horizon) or false end; return u.forecasts[k] or nil
+    refreshCache(u); local k=n..':'..(horizon or 6); if u.forecasts[k]==nil then u.forecasts[k]=W.forecast(u.manager.state,n,p,horizon,u.manager.asyncForecast) or false end; return u.forecasts[k] or nil
 end
 local function newsLabel(k) return k=='event' and T('Bestätigtes Ereignis') or k=='rumor' and T('Gerücht · unsicher') or T('Marktanalyse') end
 local function newsColor(k) return k=='event' and 'red' or k=='rumor' and 'blue' or 'amber' end
@@ -895,6 +895,7 @@ function U.install(m,menu)
         function F:draw(...)
             TabbedMenuFrameElement.draw(self,...)
             if not self.leOpen or not self.visible or not self.ui or self.leDrawFailed then return end
+            if self.ui.manager.pumpForecastFrame then self.ui.manager:pumpForecastFrame() end
             local ok,err=pcall(U.draw,self.ui); if not ok then pcall(U.releaseSearch,self.ui); self.leDrawFailed=true; self.ui.manager.marketPageReady=false; report('DRAW_ERROR',tostring(err)); pcall(setTextColor,1,1,1,1); if setTextBold then pcall(setTextBold,false) end; pcall(renderText,.12,.65,.02,T('Agrarmarkt konnte nicht dargestellt werden. Details stehen wieder unter Preise.')) end
         end
         function F:mouseEvent(x,y,down,up,button,used,...)

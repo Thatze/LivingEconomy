@@ -977,6 +977,8 @@ local buyerPrefixes={
 }
 function L.buyer(value,commodityTitle)
     if type(value)~="string" then return value end
+    local newGood,newPlace=value:match("^Neubetrieb ([%w_]+) (.+)$")
+    if newGood and type(commodityTitle)=="function" then return (L.isGerman() and "Neubetrieb: " or "New business: ")..commodityTitle(newGood).." "..newPlace end
     local commodity,place=value:match("^Produktion ([%w_]+) (.+)$")
     if commodity and type(commodityTitle)=="function" then
         return (L.isGerman() and "Produktion: " or "Production: ")..commodityTitle(commodity).." "..place
