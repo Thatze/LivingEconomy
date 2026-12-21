@@ -1,12 +1,12 @@
 # Living Economy for Farming Simulator 25
 
-**Public alpha · v0.5.8.3 · PC singleplayer · GPL-3.0**
+**Public Beta · v0.5.8.3 · PC singleplayer · GPL-3.0**
 
 Living Economy adds a simulated agricultural economy to Farming Simulator 25. Rather than simply changing prices at random, it models regional agriculture, supply, industrial demand, final consumers, inventory and seasonal production. Sell now, store your harvest, plan a new crop or agree to a fixed-price delivery: your decisions interact with a changing market.
 
 [Deutsch](README.de.md) · [Changelog](CHANGELOG.md) · Development and testing: see `docs/DEVELOPMENT.md` in the source package
 
-> This is a public alpha, not a fully validated stable release. This build targets both FS25 1.25.1.0 and 1.26.0.0 (modDesc 116). Earlier development builds were tested on FS25 1.25.1.0 on Illschwang. Native testing on 1.26.0.0 and broader map/mod compatibility checks are still required. Currency follows the game setting (EUR, USD or GBP) using the native formatter; simulation values and payments are unchanged. The mod supports German and English; it follows the game language at startup (other languages use English). Multiplayer is deliberately disabled.
+> This is a public Beta, not a fully validated stable release. This build targets both FS25 1.25.1.0 and 1.26.0.0 (modDesc 116). Earlier development builds were tested on FS25 1.25.1.0 on Illschwang. Native testing on 1.26.0.0 and broader map/mod compatibility checks are still required. Currency follows the game setting (EUR, USD or GBP) using the native formatter; simulation values and payments are unchanged. The mod supports German and English; it follows the game language at startup (other languages use English). Multiplayer is deliberately disabled.
 
 ## New in 0.5.8.3 — Train exports, new businesses and forecasts
 
@@ -118,7 +118,7 @@ When reporting a problem, include the mod and FS25 versions, map, relevant mods,
 
 ## Roadmap
 
-- **0.5.8.x:** public alpha gameplay acceptance, train export validation, balancing and performance refinements.
+- **0.5.8.x:** public beta gameplay acceptance, train export validation, balancing and performance refinements.
 - **0.6.0:** planned agricultural futures and expanded market planning.
 - **Later:** multiplayer synchronisation and dedicated-server support, expanded business relationships and supply chains.
 
